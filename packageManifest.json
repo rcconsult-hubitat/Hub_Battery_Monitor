@@ -1,0 +1,30 @@
+{
+  "packageName": "Hub Battery Monitor",
+  "author": "Rasmus Christiansen",
+  "version": "1.0.0",
+  "minimumHEVersion": "2.4.0",
+  "dateReleased": "2026-12-14",
+  "licenseFile": "https://raw.githubusercontent.com/rcconsult-hubitat/Hub_Battery_Monitor/main/LICENSE",
+  "documentationLink": "https://github.com/rcconsult-hubitat/Hub_Battery_Monitor#readme",
+  "releaseNotes": "v1.0.0: Initial release — monitor all battery-powered Hubitat devices in one clean UI2 table with automatic discovery, Low/Critical and driver-aware offline/stale detection, drain-rate trends (%/day, %/week, %/month) with estimated Critical dates, interactive history and multi-device comparison graphs, parameterized Fullscreen/SVG dashboard URLs, and customizable Scheduled Summary and Immediate Critical Alert notifications.",
+  "bundles": [
+    {
+      "id": "9b2d4e61-5e3f-4a29-8c8b-220033445500",
+      "name": "Hub Battery Monitor Libraries",
+      "namespace": "rcHubBatteryMonitor",
+      "location": "https://raw.githubusercontent.com/rcconsult-hubitat/Hub_Battery_Monitor/main/Hub_Battery_Monitor_Libraries.zip",
+      "required": true
+    }
+  ],
+  "apps": [
+    {
+      "id": "9b2d4e61-5e3f-4a29-8c8b-220033445501",
+      "name": "Hub Battery Monitor",
+      "namespace": "rcHubBatteryMonitor",
+      "location": "https://raw.githubusercontent.com/rcconsult-hubitat/Hub_Battery_Monitor/main/Hub_Battery_Monitor.groovy",
+      "required": true,
+      "oauth": true,
+      "primary": true
+    }
+  ]
+}
