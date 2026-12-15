@@ -1,12 +1,12 @@
 {
   "packageName": "Hub Battery Monitor",
   "author": "Rasmus Christiansen",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "minimumHEVersion": "2.4.0",
-  "dateReleased": "2026-12-14",
+  "dateReleased": "2026-12-15",
   "licenseFile": "https://raw.githubusercontent.com/rcconsult-hubitat/Hub_Battery_Monitor/main/LICENSE",
   "documentationLink": "https://github.com/rcconsult-hubitat/Hub_Battery_Monitor#readme",
-  "releaseNotes": "v1.0.0: Initial release — monitor all battery-powered Hubitat devices in one clean UI2 table with automatic discovery, Low/Critical and driver-aware offline/stale detection, drain-rate trends (%/day, %/week, %/month) with estimated Critical dates, interactive history and multi-device comparison graphs, parameterized Fullscreen/SVG dashboard URLs, and customizable Scheduled Summary and Immediate Critical Alert notifications.",
+  "releaseNotes": "v1.0.1: Added an optional toggle to send or skip Scheduled Summary notifications when all battery devices are healthy, streamlined graph curve selection to Smooth, Filtered Smooth, and Stepped, refined Hubitat UI2 table headers, filter dropdowns, status pills, and configuration sync, and lowered per-device history memory footprint.",
   "bundles": [
     {
       "id": "9b2d4e61-5e3f-4a29-8c8b-220033445500",

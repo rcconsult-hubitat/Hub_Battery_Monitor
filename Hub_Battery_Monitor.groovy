@@ -14,13 +14,13 @@ import java.util.zip.GZIPOutputStream
 
 @Field static ConcurrentHashMap<String, String> STATIC_ASSET_CACHE = new ConcurrentHashMap<String, String>()
 @Field static ConcurrentHashMap<String, Object> HISTORY_RUNTIME_CACHE = new ConcurrentHashMap<String, Object>()
-@Field static final String APP_VERSION = "1.0.0"
-@Field static final String STATIC_BUNDLE_VERSION = "hbm34"
+@Field static final String APP_VERSION = "1.0.1"
+@Field static final String STATIC_BUNDLE_VERSION = "hbm45"
 @Field static final Boolean FEATURE_SHOW_BATTERY_TYPE = false
 @Field static final String BATTERY_HISTORY_FILE = "rc_battery_monitor_history.json.gz"
 @Field static final int DEFAULT_HISTORY_RETENTION_DAYS = 365
 @Field static final int MAX_HISTORY_RETENTION_DAYS = 3650
-@Field static final int MAX_HISTORY_POINTS_PER_DEVICE = 4500
+@Field static final int MAX_HISTORY_POINTS_PER_DEVICE = 2500
 @Field static final int MAX_DEVICE_META_ENTRIES = 500
 @Field static final int MAX_STATIC_CACHE_ENTRIES = 32
 @Field static final Set<String> SYNTHETIC_DRIVER_ATTRS = [
@@ -94,7 +94,7 @@ definition(
     description: "Clean UI2 battery and stale-activity monitor with automatic battery device discovery, Low & Critical thresholds, and independent configurable scheduled summaries and immediate critical alerts.",
     category: "Utility",
     menu: "Apps",
-    version: "1.0.0",
+    version: "1.0.1",
     iconUrl: "",
     iconX2Url: "",
     installOnOpen: true,
@@ -117,7 +117,6 @@ mappings {
     path("/api/asset") { action: [GET: "handleApiStaticAsset"] }
     path("/api/bootstrap") { action: [GET: "handleApiBootstrap"] }
     path("/api/history") { action: [GET: "handleApiBatteryHistory"] }
-    path("/api/history/backfill") { action: [POST: "handleApiBackfillBatteryHistory"] }
     path("/api/device/meta") { action: [POST: "handleApiUpdateDeviceMeta"] }
     path("/api/templates/save") { action: [POST: "handleApiSaveTemplates"] }
     path("/api/notify/test") { action: [POST: "handleApiSendSummaryNow"] }
@@ -234,9 +233,6 @@ void ensureInitialInstallDefaults() {
     if (settings?.drainingRatePerWeek == null) {
         app.updateSetting("drainingRatePerWeek", [value: 0.25, type: "decimal"])
     }
-    if (settings?.stableMaxRatePerWeek == null) {
-        app.updateSetting("stableMaxRatePerWeek", [value: 0.25, type: "decimal"])
-    }
     if (settings?.enableScheduledSummary == null) {
         app.updateSetting("enableScheduledSummary", [value: "false", type: "bool"])
     }
@@ -248,6 +244,9 @@ void ensureInitialInstallDefaults() {
     }
     if (settings?.includeStaleInSummary == null) {
         app.updateSetting("includeStaleInSummary", [value: "true", type: "bool"])
+    }
+    if (settings?.skipSummaryWhenAllHealthy == null) {
+        app.updateSetting("skipSummaryWhenAllHealthy", [value: "true", type: "bool"])
     }
     if (settings?.enableImmediateCritical == null) {
         app.updateSetting("enableImmediateCritical", [value: "false", type: "bool"])
@@ -274,6 +273,10 @@ void updated() {
 void initialize() {
     ensureInitialInstallDefaults()
     unschedule("logsOff")
+    unschedule("importSharedDeviceGraphingArchivesAsync")
+    state?.remove("importedSharedGraphArchives")
+    state?.remove("lastSyncedDrainingBoundary")
+    try { app.removeSetting("stableMaxRatePerWeek") } catch (Exception ignored) {}
     if (isDebugEnabled()) {
         runIn(1800, "logsOff")
     }
@@ -281,8 +284,8 @@ void initialize() {
     configureSubscriptionsAndSchedules()
     pruneOrphanedDeviceState()
     pruneBatteryHistoryToRetention(true)
-    if (!state.importedSharedGraphArchives) {
-        runIn(3, "importSharedDeviceGraphingArchivesAsync", [overwrite: true])
+    if (!state.initialHistoryBackfillDone && !getAllPoolBatteryDevicesSorted().isEmpty()) {
+        runIn(2, "runInitialHistoryBackfillAsync", [overwrite: true])
     }
     scheduleStaticPrewarm(1)
 }
@@ -524,14 +527,6 @@ def handleApiBatteryHistory() {
     return jsonResponse(buildBatteryHistoryApiPayload(devIds, daysFilter))
 }
 
-def handleApiBackfillBatteryHistory() {
-    if (!isConstantTimeTokenValid(extractProvidedOAuthToken())) return rejectUnauthorized("/api/history/backfill")
-    Map body = parseJsonBody()
-    if (!checkWriteEditorKey(body)) return rejectForbiddenEditor("/api/history/backfill")
-    Map res = runFullBatteryHistoryBackfillNow()
-    return jsonResponse(res, (res.ok == false) ? 400 : 200)
-}
-
 def handleApiUpdateDeviceMeta() {
     if (!isConstantTimeTokenValid(extractProvidedOAuthToken())) return rejectUnauthorized("/api/device/meta")
     Map body = parseJsonBody()
@@ -556,7 +551,7 @@ def handleApiSendSummaryNow() {
         saveMessageTemplatesPayload((Map) body.templates)
     }
     Map res = sendSummaryNotificationNow(true)
-    return jsonResponse(res, (res.ok == false) ? 400 : 200)
+    return jsonResponse(res, 200)
 }
 
 def handleApiSendAlertTestNow() {
@@ -567,5 +562,5 @@ def handleApiSendAlertTestNow() {
         saveMessageTemplatesPayload((Map) body.templates)
     }
     Map res = sendTestCriticalAlertNow()
-    return jsonResponse(res, (res.ok == false) ? 400 : 200)
+    return jsonResponse(res, 200)
 }

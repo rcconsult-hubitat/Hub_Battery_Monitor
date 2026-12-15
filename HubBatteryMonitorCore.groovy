@@ -37,9 +37,13 @@ Integer getHistoryRetentionDays() {
     return Math.max(1, Math.min(MAX_HISTORY_RETENTION_DAYS, v))
 }
 
+String normalizeGraphSmoothingMode(def rawMode, String fallbackMode = "smooth") {
+    String s = (rawMode ?: "").toString().trim().toLowerCase()
+    return (s in ["filtered", "smooth", "stepped"]) ? s : fallbackMode
+}
+
 String getGraphSmoothingSetting() {
-    String s = (settings?.graphSmoothing ?: "smooth").toString().trim().toLowerCase()
-    return (s in ["high", "light", "medium", "off", "smooth", "stepped"]) ? s : "smooth"
+    return normalizeGraphSmoothingMode(settings?.graphSmoothing, "smooth")
 }
 
 String getTrendRateUnitSetting() {
@@ -56,23 +60,10 @@ Double getFastDrainRatePerWeek() {
 Double getDrainingRatePerWeek() {
     double fast = getFastDrainRatePerWeek()
     Double dVal = parseDoubleOrNull(settings?.drainingRatePerWeek)
-    Double sVal = parseDoubleOrNull(settings?.stableMaxRatePerWeek)
-    Double prevBoundary = parseDoubleOrNull(state?.lastSyncedDrainingBoundary)
-    Double chosen = dVal
-    if (dVal != null && sVal != null && Math.abs(dVal - sVal) > 0.0001d) {
-        if (prevBoundary != null && Math.abs(dVal - prevBoundary) <= 0.0001d && Math.abs(sVal - prevBoundary) > 0.0001d) {
-            chosen = sVal
-        }
-    } else if (chosen == null) {
-        chosen = sVal
-    }
-    if (chosen == null) chosen = 0.25d
+    if (dVal == null) dVal = parseDoubleOrNull(settings?.stableMaxRatePerWeek)
+    if (dVal == null) dVal = 0.25d
     double maxAllowed = Math.max(0.05d, Math.round((fast - 0.05d) * 100.0d) / 100.0d)
-    return Math.round(Math.max(0.05d, Math.min(maxAllowed, chosen)) * 100.0d) / 100.0d
-}
-
-Double getStableMaxRatePerWeek() {
-    return getDrainingRatePerWeek()
+    return Math.round(Math.max(0.05d, Math.min(maxAllowed, dVal)) * 100.0d) / 100.0d
 }
 
 void syncTrendRateThresholdSettings() {
@@ -80,8 +71,8 @@ void syncTrendRateThresholdSettings() {
     double boundary = getDrainingRatePerWeek()
     app.updateSetting("fastDrainRatePerWeek", [value: fast, type: "decimal"])
     app.updateSetting("drainingRatePerWeek", [value: boundary, type: "decimal"])
-    app.updateSetting("stableMaxRatePerWeek", [value: boundary, type: "decimal"])
-    state.lastSyncedDrainingBoundary = boundary
+    try { app.removeSetting("stableMaxRatePerWeek") } catch (Exception ignored) {}
+    state?.remove("lastSyncedDrainingBoundary")
 }
 
 String getSummaryFrequencySetting() {
@@ -104,6 +95,14 @@ Boolean isImmediateCriticalEnabled() {
 
 Boolean isIncludeStaleInSummary() {
     return (settings?.includeStaleInSummary != false)
+}
+
+Boolean isSkipSummaryWhenAllHealthy() {
+    return (settings?.skipSummaryWhenAllHealthy != false)
+}
+
+Boolean isNotifyDevicesConfigured() {
+    return (settings?.notifyDevicesConfiguredFlag == true) || !getNotificationDeviceList().isEmpty()
 }
 
 private Integer parseIntOrNull(def raw) {
@@ -572,7 +571,7 @@ Map sendSummaryNotificationNow(Boolean isManualTrigger = false) {
     List<Map> staleOnlyList = incStale ? devices.findAll { it.isStale == true && it.isCritical != true && it.isLow != true } : []
 
     int totalFlagged = criticalList.size() + lowList.size() + staleOnlyList.size()
-    if (totalFlagged == 0 && !isManualTrigger) {
+    if (totalFlagged == 0 && !isManualTrigger && isSkipSummaryWhenAllHealthy()) {
         debugLog("Scheduled summary skipped: all ${devices.size()} monitored battery devices are healthy.")
         return [ok: true, sent: false, message: "All monitored devices are healthy."]
     }
@@ -894,13 +893,16 @@ Map evaluateAllMonitoredDevices(Boolean includeTrendsAndSparklines = true) {
             okCnt++
         }
 
-        Map meta = getDeviceMetaEntry(id)
-        String bType = (meta.type ?: "").toString()
-        if (isCrit || isLow) {
-            if (bType) {
-                rollupByType.put(bType, (rollupByType.get(bType) ?: 0) + 1)
-            } else {
-                untypedNeedCnt++
+        String bType = ""
+        if (FEATURE_SHOW_BATTERY_TYPE) {
+            Map meta = getDeviceMetaEntry(id)
+            bType = (meta.type ?: "").toString()
+            if (isCrit || isLow) {
+                if (bType) {
+                    rollupByType.put(bType, (rollupByType.get(bType) ?: 0) + 1)
+                } else {
+                    untypedNeedCnt++
+                }
             }
         }
 
@@ -939,63 +941,45 @@ Map evaluateAllMonitoredDevices(Boolean includeTrendsAndSparklines = true) {
             devTypeIcon = lookupDeviceTypeIcon(autoDevType)
             trendInfo = [trendState: "collecting", trendSeverity: 0, drainPerDay: 0.0d, daysToCritical: null, trendSpanDays: 0.0d]
         }
-        String effectiveDevType = autoDevType
-
-        rows.add([
-            id                 : id,
-            name               : name,
-            room               : room,
-            driver             : driverName,
-            deviceType         : effectiveDevType,
-            autoDeviceType     : autoDevType,
-            hasCustomDeviceType: false,
-            deviceTypeIcon     : devTypeIcon,
-            batteryPct         : pct,
-            status             : statusKey,
-            statusLabel        : statusLabel,
-            statusSeverity     : statusSeverity,
-            isCritical         : isCrit,
-            isLow              : isLow,
-            isStale            : isStale,
-            isOffline          : isDriverOffline,
-            isUnknown          : isUnknown,
-            needsAttention     : (isCrit || isLow || isStale),
-            needsBattery       : (isCrit || isLow),
-            batteryType        : bType,
-            lastActivityMs     : lastActMs,
-            lastActivityText   : lastActFormatted,
-            lastActivityRel    : lastActRel,
-            sparkline          : sparkPts,
-            historyCount       : devHist.size(),
-            trendState         : trendInfo.trendState,
-            trendSeverity      : trendInfo.trendSeverity,
-            drainPerDay        : trendInfo.drainPerDay,
-            daysToCritical     : trendInfo.daysToCritical,
-            trendSpanDays      : trendInfo.trendSpanDays
-        ])
+        Map rowMap = [
+            id              : id,
+            name            : name,
+            room            : room,
+            driver          : driverName,
+            deviceType      : autoDevType,
+            deviceTypeIcon  : devTypeIcon,
+            batteryPct      : pct,
+            status          : statusKey,
+            statusLabel     : statusLabel,
+            statusSeverity  : statusSeverity,
+            isCritical      : isCrit,
+            isLow           : isLow,
+            isStale         : isStale,
+            isOffline       : isDriverOffline,
+            isUnknown       : isUnknown,
+            needsAttention  : (isCrit || isLow || isStale),
+            needsBattery    : (isCrit || isLow),
+            lastActivityMs  : lastActMs,
+            lastActivityText: lastActFormatted,
+            lastActivityRel : lastActRel,
+            sparkline       : sparkPts,
+            historyCount    : devHist.size(),
+            trendState      : trendInfo.trendState,
+            trendSeverity   : trendInfo.trendSeverity,
+            drainPerDay     : trendInfo.drainPerDay,
+            daysToCritical  : trendInfo.daysToCritical,
+            trendSpanDays   : trendInfo.trendSpanDays
+        ]
+        if (FEATURE_SHOW_BATTERY_TYPE) {
+            rowMap.batteryType = bType
+        }
+        rows.add(rowMap)
     }
 
     List<String> sortedRooms = new ArrayList<String>(roomSet)
     sortedRooms.sort { a, b -> nordicSortKey(a) <=> nordicSortKey(b) }
 
-    List<String> rollupKeys = new ArrayList<String>(rollupByType.keySet())
-    rollupKeys.sort { a, b -> nordicSortKey(a) <=> nordicSortKey(b) }
-    List<Map> replacementRollup = new ArrayList<Map>()
-    int totalCellsNeeded = 0
-    for (String k : rollupKeys) {
-        int cnt = rollupByType.get(k) ?: 0
-        totalCellsNeeded += cnt
-        replacementRollup.add([type: k, count: cnt])
-    }
-
-    List<String> typeCatalog = new ArrayList<String>(BATTERY_TYPE_CATALOG)
-    for (Map r : rows) {
-        String customT = (r.batteryType ?: "").toString()
-        if (customT && !typeCatalog.contains(customT)) typeCatalog.add(customT)
-    }
-    typeCatalog.sort { a, b -> nordicSortKey(a) <=> nordicSortKey(b) }
-
-    return [
+    Map resultPayload = [
         ok                  : true,
         generatedAt         : nowMs,
         showBatteryType     : FEATURE_SHOW_BATTERY_TYPE,
@@ -1003,13 +987,13 @@ Map evaluateAllMonitoredDevices(Boolean includeTrendsAndSparklines = true) {
         criticalThresholdPct: critThr,
         staleHours          : staleHrs,
         historyRetentionDays: getHistoryRetentionDays(),
-        graphSmoothing        : getGraphSmoothingSetting(),
-        trendRateUnit         : getTrendRateUnitSetting(),
-        fastDrainRatePerWeek  : fastRateWk,
-        drainingRatePerWeek   : drainRateWk,
-        stableMaxRatePerWeek  : drainRateWk,
-        excludedCount         : excludedIds.size(),
-        poolCount             : allPool.size(),
+        graphSmoothing      : getGraphSmoothingSetting(),
+        trendRateUnit       : getTrendRateUnitSetting(),
+        fastDrainRatePerWeek: fastRateWk,
+        drainingRatePerWeek : drainRateWk,
+        excludedCount       : excludedIds.size(),
+        poolCount           : allPool.size(),
+        poolIds             : allPool.collect { it?.id?.toString()?.trim() ?: "" }.findAll { it }.sort(),
         notifyDeviceCount   : getNotificationDeviceList().size(),
         scheduledSummaryOn  : isScheduledSummaryEnabled(),
         summaryFrequency    : getSummaryFrequencySetting(),
@@ -1029,12 +1013,30 @@ Map evaluateAllMonitoredDevices(Boolean includeTrendsAndSparklines = true) {
         ],
         rooms               : sortedRooms,
         deviceTypeCatalog   : DEVICE_TYPE_CATALOG,
-        batteryTypeCatalog  : typeCatalog,
-        replacementRollup   : replacementRollup,
-        totalCellsNeeded    : totalCellsNeeded,
-        untypedNeedCount    : untypedNeedCnt,
         devices             : rows
     ]
+    if (FEATURE_SHOW_BATTERY_TYPE) {
+        List<String> rollupKeys = new ArrayList<String>(rollupByType.keySet())
+        rollupKeys.sort { a, b -> nordicSortKey(a) <=> nordicSortKey(b) }
+        List<Map> replacementRollup = new ArrayList<Map>()
+        int totalCellsNeeded = 0
+        for (String k : rollupKeys) {
+            int cnt = rollupByType.get(k) ?: 0
+            totalCellsNeeded += cnt
+            replacementRollup.add([type: k, count: cnt])
+        }
+        List<String> typeCatalog = new ArrayList<String>(BATTERY_TYPE_CATALOG)
+        for (Map r : rows) {
+            String customT = (r.batteryType ?: "").toString()
+            if (customT && !typeCatalog.contains(customT)) typeCatalog.add(customT)
+        }
+        typeCatalog.sort { a, b -> nordicSortKey(a) <=> nordicSortKey(b) }
+        resultPayload.replacementRollup = replacementRollup
+        resultPayload.totalCellsNeeded = totalCellsNeeded
+        resultPayload.untypedNeedCount = untypedNeedCnt
+        resultPayload.batteryTypeCatalog = typeCatalog
+    }
+    return resultPayload
 }
 
 Map buildBatteryBootstrapPayload() {
@@ -1049,8 +1051,9 @@ String getHistoryRuntimeCacheKey() {
     return "store:${app?.id ?: 'default'}"
 }
 
-private void parseHistoryBytesIntoSeries(byte[] rawBytes, Map<String, List<List<Long>>> loadedSeries) {
-    if (rawBytes == null || rawBytes.length == 0) return
+private Boolean parseHistoryBytesIntoSeries(byte[] rawBytes, Map<String, List<List<Long>>> loadedSeries) {
+    if (rawBytes == null || rawBytes.length == 0) return false
+    boolean compactedAny = false
     String jsonText
     if (rawBytes.length >= 2 && rawBytes[0] == (byte) 0x1F && rawBytes[1] == (byte) 0x8B) {
         ByteArrayInputStream bais = new ByteArrayInputStream(rawBytes)
@@ -1075,22 +1078,54 @@ private void parseHistoryBytesIntoSeries(byte[] rawBytes, Map<String, List<List<
             String devId = (entry.key ?: "").toString().trim()
             def pts = entry.value
             if (!devId || !SAFE_ID_TOKEN_PATTERN.matcher(devId).matches() || !(pts instanceof Collection)) continue
-            List<List<Long>> cleanPts = new ArrayList<List<Long>>()
+            List<List<Long>> rawPts = new ArrayList<List<Long>>()
             for (def pt : (Collection) pts) {
                 if (pt instanceof List && ((List) pt).size() >= 2) {
                     Long ep = (((List) pt)[0] instanceof Number) ? ((Number) ((List) pt)[0]).longValue() : null
                     Integer pv = parseIntOrNull(((List) pt)[1])
                     if (ep != null && ep > 0L && pv != null) {
-                        cleanPts.add([ep, (long) Math.max(0, Math.min(100, pv))])
+                        rawPts.add([ep, (long) Math.max(0, Math.min(100, pv))])
                     }
                 }
             }
-            if (!cleanPts.isEmpty()) {
-                cleanPts.sort { a, b -> (a[0] as Long) <=> (b[0] as Long) }
+            if (!rawPts.isEmpty()) {
+                rawPts.sort { a, b -> (a[0] as Long) <=> (b[0] as Long) }
+                List<List<Long>> cleanPts = new ArrayList<List<Long>>()
+                for (List<Long> pair : rawPts) {
+                    appendPointIntoSeriesList(cleanPts, pair[0], (pair[1] as int))
+                }
                 trimDeviceHistoryList(cleanPts, cutoffSec)
-                loadedSeries.put(devId, cleanPts)
+                if (cleanPts.size() < rawPts.size()) compactedAny = true
+                if (!cleanPts.isEmpty()) loadedSeries.put(devId, cleanPts)
             }
         }
+    }
+    return compactedAny
+}
+
+private void scheduleHistoryFlushIfNeeded(Map store, boolean immediate) {
+    if (store == null) return
+    long nowMs = now()
+    if (immediate) {
+        store.flushPending = true
+        store.flushScheduledAtMs = nowMs
+        try {
+            runIn(15, "flushBatteryHistoryToDisk", [overwrite: true])
+        } catch (Exception eFl) {
+            debugLog("Immediate flush schedule note: ${sanitizeLogMessage(eFl.message ?: eFl.class.simpleName)}")
+            flushBatteryHistoryToDisk()
+        }
+        return
+    }
+    long lastSched = (store.flushScheduledAtMs instanceof Number) ? ((Number) store.flushScheduledAtMs).longValue() : 0L
+    if (store.flushPending == true && (nowMs - lastSched) < 3700000L) return
+    store.flushPending = true
+    store.flushScheduledAtMs = nowMs
+    try {
+        runIn(3600, "flushBatteryHistoryToDisk", [overwrite: true])
+    } catch (Exception eFl) {
+        debugLog("Hourly flush schedule note: ${sanitizeLogMessage(eFl.message ?: eFl.class.simpleName)}")
+        flushBatteryHistoryToDisk()
     }
 }
 
@@ -1102,11 +1137,12 @@ synchronized Map getOrLoadHistoryCacheMap() {
     }
     Map<String, List<List<Long>>> loadedSeries = new LinkedHashMap<String, List<List<Long>>>()
     boolean fileFound = false
+    boolean compactedOnLoad = false
     try {
         byte[] rawBytes = downloadHubFile(BATTERY_HISTORY_FILE)
         if (rawBytes != null && rawBytes.length > 0) {
             fileFound = true
-            parseHistoryBytesIntoSeries(rawBytes, loadedSeries)
+            compactedOnLoad = parseHistoryBytesIntoSeries(rawBytes, loadedSeries)
         }
     } catch (java.nio.file.NoSuchFileException ignored) {
     } catch (Exception e) {
@@ -1117,20 +1153,26 @@ synchronized Map getOrLoadHistoryCacheMap() {
     }
 
     Map store = [
-        dirty        : false,
-        fileExisted  : fileFound,
-        lastLoadedMs : now(),
-        series       : loadedSeries,
-        backfilledIds: new LinkedHashSet<String>(),
-        trendMemo    : new LinkedHashMap<String, Map>()
+        dirty             : compactedOnLoad,
+        flushPending      : false,
+        flushScheduledAtMs: 0L,
+        fileExisted       : fileFound,
+        lastLoadedMs      : now(),
+        series            : loadedSeries,
+        backfilledIds     : new LinkedHashSet<String>(),
+        trendMemo         : new LinkedHashMap<String, Map>()
     ]
     HISTORY_RUNTIME_CACHE.put(cacheKey, store)
+    if (compactedOnLoad) {
+        scheduleHistoryFlushIfNeeded(store, false)
+    }
     return store
 }
 
 synchronized Boolean flushBatteryHistoryToDisk(Boolean force = false) {
     Map store = (Map) HISTORY_RUNTIME_CACHE.get(getHistoryRuntimeCacheKey())
     if (store == null || !(store.series instanceof Map)) return false
+    store.flushPending = false
     if (!force && store.dirty != true && store.fileExisted == true) return true
     try {
         Map payload = [
@@ -1158,43 +1200,62 @@ synchronized Boolean flushBatteryHistoryToDisk(Boolean force = false) {
 
 private void appendPointIntoSeriesList(List<List<Long>> pts, long epSec, int clampedPct) {
     if (epSec <= 0L) return
+    long rawSec = Math.max(1L, epSec)
+    long bucketSec = Math.max(1L, rawSec.intdiv(3600L) * 3600L)
     long valL = (long) Math.max(0, Math.min(100, clampedPct))
     int sz = pts.size()
     if (sz == 0) {
-        pts.add([epSec, valL])
+        pts.add([bucketSec, valL])
         return
     }
     List<Long> lastPt = pts.get(sz - 1)
     long lastEp = (lastPt[0] as Long)
     long lastVal = (lastPt[1] as Long)
+    long lastBucket = Math.max(1L, lastEp.intdiv(3600L) * 3600L)
 
-    if (epSec == lastEp) {
+    if (bucketSec == lastBucket) {
+        if ((valL - lastVal) >= 25L) {
+            if (lastEp > bucketSec) lastPt.set(0, bucketSec)
+            long jumpSec = Math.min(bucketSec + 3599L, Math.max(bucketSec + 1L, rawSec))
+            pts.add([jumpSec, valL])
+            return
+        }
         lastPt.set(1, valL)
         return
     }
-    if (epSec < lastEp) {
+    if (bucketSec < lastBucket) {
         for (int i = 0; i < sz; i++) {
             long curEp = (pts.get(i)[0] as Long)
-            if (curEp == epSec) {
-                pts.get(i).set(1, valL)
+            long curVal = (pts.get(i)[1] as Long)
+            long curBucket = Math.max(1L, curEp.intdiv(3600L) * 3600L)
+            if (curBucket == bucketSec) {
+                if (Math.abs(valL - curVal) >= 25L) {
+                    if (rawSec < curEp) {
+                        pts.add(i, [bucketSec, valL])
+                    } else {
+                        pts.add(i + 1, [Math.min(bucketSec + 3599L, Math.max(curEp + 1L, rawSec)), valL])
+                    }
+                } else if (rawSec >= curEp) {
+                    pts.get(i).set(1, valL)
+                }
                 return
             }
-            if (curEp > epSec) {
-                pts.add(i, [epSec, valL])
+            if (curBucket > bucketSec) {
+                pts.add(i, [bucketSec, valL])
                 return
             }
         }
-        pts.add([epSec, valL])
+        pts.add([bucketSec, valL])
         return
     }
     if (sz >= 2 && lastVal == valL && (pts.get(sz - 2)[1] as Long) == valL) {
         long anchorEp = (pts.get(sz - 2)[0] as Long)
-        if ((epSec - anchorEp) < (7L * 86400L)) {
-            lastPt.set(0, epSec)
+        if ((bucketSec - anchorEp) < (7L * 86400L)) {
+            lastPt.set(0, bucketSec)
             return
         }
     }
-    pts.add([epSec, valL])
+    pts.add([bucketSec, valL])
 }
 
 private void trimDeviceHistoryList(List<List<Long>> pts, long cutoffSec) {
@@ -1230,17 +1291,14 @@ synchronized void recordBatteryHistoryPoint(String devId, Integer pct, long epoc
         seriesMap.put(devId, pts)
     }
     long epSec = Math.max(1L, (long) (epochMs / 1000L))
-    appendPointIntoSeriesList(pts, epSec, pct)
+    int clampedNew = Math.max(0, Math.min(100, pct))
+    boolean isReplacementJump = (!pts.isEmpty() && ((long) clampedNew - (pts.get(pts.size() - 1)[1] as Long)) >= 25L)
+    appendPointIntoSeriesList(pts, epSec, clampedNew)
     long cutoffSec = Math.max(0L, (long) (now() / 1000L) - ((long) getHistoryRetentionDays() * 86400L))
     trimDeviceHistoryList(pts, cutoffSec)
     store.dirty = true
     if (queueFlush) {
-        try {
-            runIn(12, "flushBatteryHistoryToDisk", [overwrite: true])
-        } catch (Exception eFl) {
-            debugLog("Point flush schedule note: ${sanitizeLogMessage(eFl.message ?: eFl.class.simpleName)}")
-            flushBatteryHistoryToDisk()
-        }
+        scheduleHistoryFlushIfNeeded(store, isReplacementJump)
     }
 }
 
@@ -1343,6 +1401,7 @@ synchronized Map ensureBatteryHistoryInitialized(List<Object> monitoredDevices =
     if (!(store.backfilledIds instanceof Set)) store.backfilledIds = new LinkedHashSet<String>()
     Set<String> backfilledIds = (Set<String>) store.backfilledIds
     boolean didSeedAny = false
+    List<String> newlyBackfilledIds = new ArrayList<String>()
 
     for (def dev : devs) {
         String id = dev?.id?.toString()?.trim()
@@ -1355,6 +1414,7 @@ synchronized Map ensureBatteryHistoryInitialized(List<Object> monitoredDevices =
                 seriesMap.put(id, pts)
             }
             backfilledIds.add(id)
+            newlyBackfilledIds.add(id)
             if (backfillSingleDeviceEventsIntoList(dev, pts, startDate, cutoffSec, nowMs) > 0) {
                 didSeedAny = true
             }
@@ -1374,17 +1434,18 @@ synchronized Map ensureBatteryHistoryInitialized(List<Object> monitoredDevices =
         }
     }
 
+    if (!newlyBackfilledIds.isEmpty() && store.fileExisted) {
+        if (importBatteryPointsFromDeviceGraphingFiles(120, new LinkedHashSet<String>(newlyBackfilledIds)) > 0) {
+            didSeedAny = true
+        }
+    }
+
     if (didSeedAny) {
         store.dirty = true
         if (!store.fileExisted) {
             flushBatteryHistoryToDisk()
         } else {
-            try {
-                runIn(10, "flushBatteryHistoryToDisk", [overwrite: true])
-            } catch (Exception eInitFl) {
-                debugLog("Init flush schedule note: ${sanitizeLogMessage(eInitFl.message ?: eInitFl.class.simpleName)}")
-                flushBatteryHistoryToDisk()
-            }
+            scheduleHistoryFlushIfNeeded(store, false)
         }
     }
     return store
@@ -1406,19 +1467,23 @@ void dailyHistoryCheckpointHandler() {
     flushBatteryHistoryToDisk()
 }
 
-void importSharedDeviceGraphingArchivesAsync() {
-    state.importedSharedGraphArchives = true
-    importBatteryPointsFromDeviceGraphingFiles(60)
+void runInitialHistoryBackfillAsync() {
+    if (getAllPoolBatteryDevicesSorted().isEmpty()) return
+    state.initialHistoryBackfillDone = true
+    runFullBatteryHistoryBackfillNow()
 }
 
-synchronized int importBatteryPointsFromDeviceGraphingFiles(int maxFilesToScan = 120) {
+synchronized int importBatteryPointsFromDeviceGraphingFiles(int maxFilesToScan = 120, Set<String> onlyDeviceIds = null) {
     List<Object> poolDevs = getAllPoolBatteryDevicesSorted()
     if (poolDevs.isEmpty()) return 0
     Set<String> wantedIds = new LinkedHashSet<String>()
     poolDevs.each { def d ->
         String id = d?.id?.toString()?.trim()
-        if (id) wantedIds.add(id)
+        if (id && (onlyDeviceIds == null || onlyDeviceIds.isEmpty() || onlyDeviceIds.contains(id))) {
+            wantedIds.add(id)
+        }
     }
+    if (wantedIds.isEmpty()) return 0
 
     List<String> metricFiles = new ArrayList<String>()
     try {
@@ -1888,10 +1953,9 @@ Map buildBatteryHistoryApiPayload(def filterDevSpec = null, Integer filterDays =
         retentionDays       : retDays,
         graphSmoothing        : getGraphSmoothingSetting(),
         trendRateUnit         : getTrendRateUnitSetting(),
-        fastDrainRatePerWeek  : getFastDrainRatePerWeek(),
-        drainingRatePerWeek   : getDrainingRatePerWeek(),
-        stableMaxRatePerWeek  : getStableMaxRatePerWeek(),
-        requestedDays         : reqDays,
+        fastDrainRatePerWeek: getFastDrainRatePerWeek(),
+        drainingRatePerWeek : getDrainingRatePerWeek(),
+        requestedDays       : reqDays,
         lowThresholdPct     : getLowThresholdPct(),
         criticalThresholdPct: getCriticalThresholdPct(),
         series              : outSeries

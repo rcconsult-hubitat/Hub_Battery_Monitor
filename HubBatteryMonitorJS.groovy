@@ -118,23 +118,54 @@ String getParentMainControllerJs() {
     if (catalog.length === 0 || !BOOT.appId) return Promise.resolve(false);
     return Promise.all(catalog.map(function(cat) {
       return fetchCapabilityDeviceIds(cat.cap).then(function(ids) {
-        var csv = ids.join(",");
-        document.querySelectorAll('input[name="settings[' + cat.input + ']"]').forEach(function(h) {
-          h.value = csv;
-          h.setAttribute("value", csv);
+        var form = document.getElementById("formApp") || document.querySelector('form[action*="/installedapp/"]') || document.querySelector("form");
+        document.querySelectorAll('input.rc-synced-cap-hidden[data-cap-input="' + cat.input + '"]').forEach(function(el0) {
+          if (el0.parentNode) el0.parentNode.removeChild(el0);
         });
+        var nativeHids = document.querySelectorAll('input[type="hidden"]:not(.rc-synced-cap-hidden)[name="settings[' + cat.input + ']"]');
         var sel = document.querySelector('select[name="settings[' + cat.input + ']"], select[name="' + cat.input + '"]');
-        if (sel && sel.options) {
+        if (sel) {
           var want = {};
-          ids.forEach(function(id) { want[id] = true; });
+          var existMap = {};
+          ids.forEach(function(id) { want[String(id)] = true; });
           for (var i = 0; i < sel.options.length; i++) {
-            sel.options[i].selected = Boolean(want[String(sel.options[i].value || "").trim()]);
+            var ov = String(sel.options[i].value || "").trim();
+            if (ov) existMap[ov] = true;
           }
+          ids.forEach(function(id) {
+            if (!existMap[String(id)]) {
+              var opt = document.createElement("option");
+              opt.value = String(id);
+              opt.textContent = String(id);
+              sel.appendChild(opt);
+            }
+          });
+          for (var j = 0; j < sel.options.length; j++) {
+            sel.options[j].selected = Boolean(want[String(sel.options[j].value || "").trim()]);
+          }
+        } else if (nativeHids && nativeHids.length > 0) {
+          var csv = ids.map(String).join(",");
+          nativeHids.forEach(function(hEl) {
+            hEl.disabled = false;
+            hEl.removeAttribute("disabled");
+            hEl.value = csv;
+            hEl.setAttribute("value", csv);
+          });
+        } else if (form) {
+          var hid = document.createElement("input");
+          hid.type = "hidden";
+          hid.className = "rc-synced-cap-hidden";
+          hid.setAttribute("data-cap-input", cat.input);
+          hid.name = "settings[" + cat.input + "]";
+          hid.value = ids.map(String).join(",");
+          form.appendChild(hid);
         }
       });
     })).then(function() {
-      var flagIn = document.querySelector('input[name="settings[devicePoolConfiguredFlag]"]');
-      if (flagIn) { flagIn.value = "true"; if (flagIn.type === "checkbox") flagIn.checked = true; }
+      document.querySelectorAll('input[name="settings[devicePoolConfiguredFlag]"], input[name="settings[notifyDevicesConfiguredFlag]"]').forEach(function(flagIn) {
+        flagIn.value = "true";
+        if (flagIn.type === "checkbox") flagIn.checked = true;
+      });
       return window.commitHubitatAppFormNow ? window.commitHubitatAppFormNow(BOOT.appId) : false;
     });
   }
@@ -157,17 +188,23 @@ String getParentMainControllerJs() {
         return Promise.all(catalog.map(function(cat) {
           return fetchCapabilityDeviceIds(cat.cap).then(function(ids) {
             bodyParams.delete("settings[" + cat.input + "]");
-            ids.forEach(function(id) { bodyParams.append("settings[" + cat.input + "]", id); });
+            var clean = ids.map(function(x) { return String(x || "").trim(); }).filter(Boolean);
+            var hasMultiSel = Boolean(doc.querySelector('select[multiple][name="settings[' + cat.input + ']"]'));
+            if (!bodyParams.get(cat.input + ".type")) bodyParams.set(cat.input + ".type", cat.cap);
+            if (!bodyParams.get(cat.input + ".multiple")) bodyParams.set(cat.input + ".multiple", "true");
+            if (clean.length === 0) bodyParams.set("settings[" + cat.input + "]", "");
+            else if (hasMultiSel) clean.forEach(function(id) { bodyParams.append("settings[" + cat.input + "]", id); });
+            else bodyParams.set("settings[" + cat.input + "]", clean.join(","));
           });
         })).then(function() {
           bodyParams.set("settings[devicePoolConfiguredFlag]", "true");
           bodyParams.set("id", String(BOOT.appId));
-          bodyParams.set("formAction", "update");
+          if (!bodyParams.get("formAction")) bodyParams.set("formAction", "update");
           if (!bodyParams.get("_action_update")) bodyParams.set("_action_update", "Done");
           return fetch("/installedapp/update/json", {
             method: "POST",
             credentials: "same-origin",
-            headers: { "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8", "X-Requested-With": "XMLHttpRequest" },
+            headers: { "Accept": "application/json, text/javascript, */*; q=0.01", "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8", "X-Requested-With": "XMLHttpRequest" },
             body: bodyParams.toString()
           }).then(function(r2) { return isHubSessionRespValid(r2, false); });
         });
@@ -180,9 +217,12 @@ String getParentMainControllerJs() {
 
   function checkForNewlyAddedBatteryDevices() {
     return fetchCapabilityDeviceIds("capability.battery").then(function(liveIds) {
-      var expectedPoolCnt = Number((state.data && state.data.poolCount) || 0);
       if (liveIds.length === 0) return false;
-      if (expectedPoolCnt === 0 || liveIds.length !== expectedPoolCnt) {
+      var liveSig = liveIds.map(String).sort().join(",");
+      var poolArr = (state.data && Array.isArray(state.data.poolIds)) ? state.data.poolIds.map(String).sort() : [];
+      var poolSig = poolArr.join(",");
+      var expectedPoolCnt = Number((state.data && state.data.poolCount) || 0);
+      if (expectedPoolCnt === 0 || liveIds.length !== expectedPoolCnt || (poolArr.length > 0 && liveSig !== poolSig)) {
         var syncFn = BOOT.inlinePoolSync ? seedInlineDeviceInputsAndCommit : syncBackgroundDevicePoolViaHiddenPage;
         return syncFn().then(function(ok) {
           if (ok) return reloadBootstrapData(false);
@@ -397,45 +437,11 @@ String getParentMainControllerJs() {
   }
 
   function matchesBatteryExpr(pctVal, rawExpr) {
-    var expr = String(rawExpr || "").trim().replace(/%/g, "").trim();
-    if (!expr) return true;
-    var low = expr.toLowerCase();
-    if (low === "n/a" || low === "none" || low === "null") return (pctVal === null || pctVal === undefined);
-    if (pctVal === null || pctVal === undefined) return false;
-    var num = Number(pctVal);
-    var rng = expr.match(/^(-?\\d+(?:\\.\\d+)?)\\s*-\\s*(-?\\d+(?:\\.\\d+)?)$/);
-    if (rng) {
-      var rMin = Number(rng[1]), rMax = Number(rng[2]);
-      return num >= Math.min(rMin, rMax) && num <= Math.max(rMin, rMax);
-    }
-    var cmpM = expr.match(/^(<=|>=|!=|==|=|<|>)\\s*(-?\\d+(?:\\.\\d+)?)$/);
-    if (cmpM) {
-      var op = cmpM[1], target = Number(cmpM[2]);
-      if (op === "<=") return num <= target;
-      if (op === ">=") return num >= target;
-      if (op === "<") return num < target;
-      if (op === ">") return num > target;
-      if (op === "!=") return num !== target;
-      return num === target;
-    }
-    if (/^-?\\d+(?:\\.\\d+)?$/.test(expr)) {
-      return String(num).indexOf(expr) === 0 || num === Number(expr);
-    }
-    return false;
+    return window.matchesHbmBatteryExpr(pctVal, rawExpr);
   }
 
   function matchesActivityFilter(row, actKey) {
-    if (!actKey) return true;
-    if (actKey === "offline") return Boolean(row.isOffline === true);
-    var nowMs = Number((state.data && state.data.generatedAt) || Date.now());
-    var laMs = (row.lastActivityMs === null || row.lastActivityMs === undefined) ? null : Number(row.lastActivityMs);
-    var ageHrs = (laMs !== null) ? ((nowMs - laMs) / 3600000.0) : 999999;
-    if (actKey === "le_1") return !row.isOffline && ageHrs <= 1;
-    if (actKey === "le_6") return !row.isOffline && ageHrs <= 6;
-    if (actKey === "le_24") return !row.isOffline && ageHrs <= 24;
-    if (actKey === "gt_12") return Boolean(row.isOffline) || ageHrs > 12;
-    if (actKey === "gt_24") return Boolean(row.isOffline) || ageHrs > 24;
-    return true;
+    return window.matchesHbmActivityFilter(row, actKey, (state.data && state.data.generatedAt) || Date.now());
   }
 
   function matchesFilters(row) {
@@ -605,7 +611,7 @@ String getParentMainControllerJs() {
     thDevFlt.innerHTML = '<div class="hbm-hdr-flt-group">' +
       '<div class="hbm-hdr-in-wrap">' +
         '<i class="fa-regular fa-magnifying-glass hbm-hdr-in-ico" aria-hidden="true"></i>' +
-        '<input type="text" id="hbmSearchInput" class="hbm-hdr-in" placeholder="Search..." value="' + esc(state.filters.search || "") + '" aria-label="Search device, room, driver">' +
+        '<input type="text" id="hbmSearchInput" class="p-inputtext p-component hbm-hdr-in" placeholder="Search..." value="' + esc(state.filters.search || "") + '" aria-label="Search device, room, driver">' +
         '<button type="button" id="hbmSearchClearBtn" class="hbm-hdr-clear-btn" title="Clear search" aria-label="Clear search"><i class="fa-regular fa-xmark"></i></button>' +
       '</div>' +
       '<div class="hbm-hdr-flt-dd">' +
@@ -833,28 +839,8 @@ String getParentMainControllerJs() {
     }
   }
 ''' + "\n" + '''
-  function batteryIconForRow(r) {
-    if (r.isCritical) return { ico: "fa-battery-empty", cls: "is-crit" };
-    if (r.isLow) return { ico: "fa-battery-quarter", cls: "is-low" };
-    if (r.isStale) return { ico: "fa-clock", cls: "is-stale" };
-    var pct = (r.batteryPct === null || r.batteryPct === undefined) ? null : Number(r.batteryPct);
-    if (pct === null) return { ico: "fa-battery-slash", cls: "is-stale" };
-    if (pct >= 85) return { ico: "fa-battery-full", cls: "is-ok" };
-    if (pct >= 55) return { ico: "fa-battery-three-quarters", cls: "is-ok" };
-    return { ico: "fa-battery-half", cls: "is-ok" };
-  }
-
   function renderCombinedBatteryPill(r) {
-    var bi = batteryIconForRow(r);
-    var stCls = "st-" + String(r.status || "ok");
-    var stLbl = esc(r.statusLabel || "OK");
-    var pctTxt = (r.batteryPct === null || r.batteryPct === undefined)
-      ? "&mdash;"
-      : (Math.max(0, Math.min(100, Number(r.batteryPct))) + "%");
-    return '<span class="hbm-status-pill ' + esc(stCls) + '">' +
-      '<span class="hbm-pill-left"><i class="fa-regular ' + bi.ico + '" aria-hidden="true"></i><span>' + stLbl + '</span></span>' +
-      '<span class="hbm-pill-pct">' + pctTxt + '</span>' +
-    '</span>';
+    return window.renderHbmCombinedBatteryPill(r);
   }
 
   function saveInlineDeviceMeta(devId, newType, tickEl) {
@@ -949,7 +935,7 @@ String getParentMainControllerJs() {
       var tdTrend = document.createElement("td");
       tdTrend.className = "hbm-col-trend";
       tdTrend.innerHTML = window.renderHbmTrendCellHtml
-        ? window.renderHbmTrendCellHtml(r, state.trendUnit, (state.data && state.data.criticalThresholdPct) || 10, (state.data && state.data.stableMaxRatePerWeek) || 0.25)
+        ? window.renderHbmTrendCellHtml(r, state.trendUnit, (state.data && state.data.criticalThresholdPct) || 10, (state.data && state.data.drainingRatePerWeek) || 0.25)
         : "";
       tr.appendChild(tdTrend);
 
@@ -1028,16 +1014,9 @@ String getParentMainControllerJs() {
     }
   }
 ''' + "\n" + '''
-  function reloadBootstrapData(showBtnFeedback) {
+  function reloadBootstrapData() {
     if (state.isReloading || !BOOT.accessToken) return Promise.resolve(false);
     state.isReloading = true;
-    var btn = el("refreshStateBtn");
-    var ico = el("refreshStateBtnIcon");
-    var lbl = el("refreshStateBtnLabel");
-    if (showBtnFeedback && ico && lbl) {
-      ico.className = "p-button-icon p-button-icon-left fa-regular fa-spinner fa-spin";
-      lbl.textContent = "Reloading...";
-    }
     return fetch(apiUrl("/api/bootstrap"), { credentials: "same-origin", cache: "no-store" })
       .then(function(r) { return isHubSessionRespValid(r, true) ? r.json() : null; })
       .then(function(payload) {
@@ -1051,32 +1030,17 @@ String getParentMainControllerJs() {
           state.deviceTypeCatalog = Array.isArray(payload.deviceTypeCatalog) ? payload.deviceTypeCatalog : state.deviceTypeCatalog;
           state.typeCatalog = Array.isArray(payload.batteryTypeCatalog) ? payload.batteryTypeCatalog : state.typeCatalog;
           graphState.historyCache = null;
+          graphState.byDeviceCache = {};
           syncFilterDropdownOptions();
           updateKpiAndRollupUi();
           renderTable();
-          if (showBtnFeedback && ico && lbl) {
-            ico.className = "p-button-icon p-button-icon-left fa-regular fa-check";
-            lbl.textContent = "Updated";
-            setTimeout(function() {
-              if (ico) ico.className = "p-button-icon p-button-icon-left fa-regular fa-arrows-rotate";
-              if (lbl) lbl.textContent = "Reload";
-            }, 1300);
-          }
           return true;
-        }
-        if (ico && lbl) {
-          ico.className = "p-button-icon p-button-icon-left fa-regular fa-arrows-rotate";
-          lbl.textContent = "Reload";
         }
         return false;
       })
       .catch(function(err) {
         state.isReloading = false;
         if (typeof console !== "undefined" && console.warn) console.warn("[Hub Battery Monitor] Reload failed:", err);
-        if (ico && lbl) {
-          ico.className = "p-button-icon p-button-icon-left fa-regular fa-arrows-rotate";
-          lbl.textContent = "Reload";
-        }
         return false;
       });
   }
@@ -1227,9 +1191,7 @@ String getParentMainControllerJs() {
   // ==========================================================================
   // OPTION C: INLINE SPARKLINES + INTERACTIVE CHART.JS BATTERY HISTORY MODAL
   // ==========================================================================
-  var CHART_JS_CDN_URL = "https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js";
-  var CHART_JS_SRI = "sha384-JUh163oCRItcbPme8pYnROHQMC6fNKTBWtRG3I3I0erJkzNgL7uxKlNwcrcFKeqF";
-  var CHART_PALETTE = ["#007bff", "#e83e8c", "#20c997", "#fd7e14", "#6f42c1", "#17a2b8", "#28a745", "#dc3545", "#6610f2", "#0dcaf0", "#ffc107", "#198754"];
+  var CHART_PALETTE = window.HBM_CHART_PALETTE;
 
   var graphState = {
     isOpen: false,
@@ -1240,6 +1202,7 @@ String getParentMainControllerJs() {
     rangeKey: "1y",
     curveMode: String((state.data && state.data.graphSmoothing) || "smooth"),
     historyCache: null,
+    byDeviceCache: {},
     chartInstance: null,
     hoverX: null
   };
@@ -1281,74 +1244,36 @@ String getParentMainControllerJs() {
     '</button>';
   }
 
-  function ensureChartJsLoaded(cb) {
-    if (typeof window.Chart === "function") { cb(true); return; }
-    var existing = document.querySelector('script[src="' + CHART_JS_CDN_URL + '"]');
-    if (existing) {
-      if (existing.getAttribute("data-loaded") === "true") { cb(typeof window.Chart === "function"); return; }
-      existing.addEventListener("load", function() { cb(typeof window.Chart === "function"); }, { once: true });
-      existing.addEventListener("error", function() { cb(false); }, { once: true });
-      return;
-    }
-    var s = document.createElement("script");
-    s.src = CHART_JS_CDN_URL;
-    s.integrity = CHART_JS_SRI;
-    s.crossOrigin = "anonymous";
-    s.async = true;
-    s.onload = function() { s.setAttribute("data-loaded", "true"); cb(typeof window.Chart === "function"); };
-    s.onerror = function() { cb(false); };
-    document.head.appendChild(s);
-  }
+  var ensureChartJsLoaded = window.ensureHbmChartJsLoaded;
+  var isDarkUiTheme = window.isHbmDarkUiTheme;
+  var formatFullTs = window.formatHbmFullTs;
+  var formatAxisTs = window.formatHbmAxisTs;
+  var sliceDeviceSeriesToWindow = window.sliceHbmSeriesToWindow;
+  var copyInputUrlWithFeedback = window.copyHbmInputUrl;
 
-  function fetchBatteryHistoryPayload() {
-    if (graphState.historyCache && graphState.historyCache.ok) {
-      return Promise.resolve(graphState.historyCache);
-    }
+  function fetchBatteryHistoryPayload(targetDevId) {
+    var did = String(targetDevId || graphState.singleDeviceId || "").trim();
     if (!BOOT.accessToken) {
       return Promise.resolve({ ok: false, error: "Enable OAuth in Apps Code to load battery history." });
     }
-    return fetch(apiUrl("/api/history"), { credentials: "same-origin", cache: "no-store" })
+    if (did && graphState.byDeviceCache[did] && graphState.byDeviceCache[did].ok) {
+      graphState.historyCache = graphState.byDeviceCache[did];
+      return Promise.resolve(graphState.historyCache);
+    }
+    var path = did ? ("/api/history?devices=" + encodeURIComponent(did)) : "/api/history";
+    return fetch(apiUrl(path), { credentials: "same-origin", cache: "no-store" })
       .then(function(r) { return isHubSessionRespValid(r, true) ? r.json() : { ok: false, error: "Failed loading battery history." }; })
       .then(function(data) {
-        if (data && data.ok) graphState.historyCache = data;
+        if (data && data.ok) {
+          if (did) graphState.byDeviceCache[did] = data;
+          graphState.historyCache = data;
+        }
         return data || { ok: false };
       })
       .catch(function(err) {
         if (typeof console !== "undefined" && console.warn) console.warn("[Hub Battery Monitor] History fetch failed:", err);
         return { ok: false, error: "Network error loading battery history." };
       });
-  }
-
-  function isDarkUiTheme() {
-    var htmlEl = document.documentElement;
-    var bodyEl = document.body;
-    var dt = (htmlEl.getAttribute("data-theme") || htmlEl.getAttribute("data-hubitat-theme") || (bodyEl && bodyEl.getAttribute("data-theme")) || "").toLowerCase();
-    if (dt === "dark") return true;
-    if (dt === "light") return false;
-    try {
-      var bg = window.getComputedStyle(bodyEl || htmlEl).backgroundColor || "";
-      var m = bg.match(/\\d+/g);
-      if (m && m.length >= 3) {
-        var lum = (0.299 * Number(m[0])) + (0.587 * Number(m[1])) + (0.114 * Number(m[2]));
-        return lum < 110;
-      }
-    } catch (eT) {}
-    return false;
-  }
-
-  function pad2(n) { return n < 10 ? ("0" + n) : String(n); }
-
-  function formatFullTs(epSec) {
-    var d = new Date(Number(epSec) * 1000);
-    return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate()) + " " + pad2(d.getHours()) + ":" + pad2(d.getMinutes());
-  }
-
-  function formatAxisTs(epSec, spanSec) {
-    var d = new Date(Number(epSec) * 1000);
-    var months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-    if (spanSec <= 2 * 86400) return months[d.getMonth()] + " " + d.getDate() + " " + pad2(d.getHours()) + ":" + pad2(d.getMinutes());
-    if (spanSec <= 370 * 86400) return months[d.getMonth()] + " " + d.getDate();
-    return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate());
   }
 
   function resolveRangeWindowSeconds(rangeKey, retDays) {
@@ -1360,37 +1285,7 @@ String getParentMainControllerJs() {
   }
 
   function buildParameterizedGraphUrls(devIds, rangeKey, curveMode) {
-    var origin = (typeof window !== "undefined" && window.location && window.location.origin) ? window.location.origin : "";
-    var base = origin + String(BOOT.apiBase || ("/apps/api/" + BOOT.appId));
-    var idsCsv = (Array.isArray(devIds) ? devIds : []).map(String).filter(Boolean).join(",");
-    var curveStr = String(curveMode || "smooth").toLowerCase();
-    var qs = "devices=" + encodeURIComponent(idsCsv) +
-      "&range=" + encodeURIComponent(String(rangeKey || "1y")) +
-      "&curve=" + encodeURIComponent(curveStr) +
-      "&thresholds=true&title=true&theme=auto" +
-      (BOOT.accessToken ? ("&access_token=" + encodeURIComponent(String(BOOT.accessToken))) : "");
-    return {
-      svgUrl: base + "/svg?" + qs,
-      fullscreenUrl: base + "/fullscreen?" + qs
-    };
-  }
-
-  function copyInputUrlWithFeedback(btn) {
-    var targetId = btn ? btn.getAttribute("data-copy-target") : "";
-    var inp = targetId ? document.getElementById(targetId) : null;
-    if (!inp) return;
-    inp.select();
-    if (navigator.clipboard && window.isSecureContext) {
-      navigator.clipboard.writeText(inp.value);
-    } else {
-      try { document.execCommand("copy"); } catch (eCp) {}
-    }
-    var orig = btn.getAttribute("data-orig-html") || btn.innerHTML;
-    btn.setAttribute("data-orig-html", orig);
-    btn.innerHTML = '<span class="p-button-icon p-button-icon-left fa-regular fa-check"></span><span class="p-button-label">Copied!</span>';
-    setTimeout(function() {
-      btn.innerHTML = orig;
-    }, 1500);
+    return window.buildHbmParameterizedGraphUrls(BOOT, devIds, rangeKey, curveMode);
   }
 
   function ensureGraphModalDom() {
@@ -1509,7 +1404,9 @@ String getParentMainControllerJs() {
 
     var fb = document.getElementById("hbmChartFallbackBox");
     var cv = document.getElementById("hbmHistoryCanvas");
-    if (fb && cv && !graphState.historyCache) {
+    var activeDid = String(graphState.singleDeviceId || "").trim();
+    var hasCached = Boolean(activeDid && graphState.byDeviceCache[activeDid]);
+    if (fb && cv && !hasCached) {
       cv.style.display = "none";
       fb.style.display = "flex";
       fb.style.alignItems = "center";
@@ -1518,7 +1415,7 @@ String getParentMainControllerJs() {
     }
 
     Promise.all([
-      fetchBatteryHistoryPayload(),
+      fetchBatteryHistoryPayload(activeDid),
       new Promise(function(resolve) { ensureChartJsLoaded(resolve); })
     ]).then(function(res) {
       if (!graphState.isOpen) return;
@@ -1526,60 +1423,8 @@ String getParentMainControllerJs() {
     });
   }
 
-  function sliceDeviceSeriesToWindow(rawPts, startSec, nowSec, curPct) {
-    var src = Array.isArray(rawPts) ? rawPts : [];
-    var out = [];
-    var carry = null;
-    for (var i = 0; i < src.length; i++) {
-      var ep = Number(src[i][0] || 0);
-      var val = Math.max(0, Math.min(100, Number(src[i][1] || 0)));
-      if (ep < startSec) {
-        carry = [ep, val];
-      } else if (ep <= nowSec + 60) {
-        out.push({ x: ep, y: val });
-      }
-    }
-    if (carry !== null && (out.length === 0 || out[0].x > startSec + 60)) {
-      out.unshift({ x: Math.max(startSec, carry[0] < startSec ? startSec : carry[0]), y: carry[1] });
-    }
-    if (curPct !== null && curPct !== undefined) {
-      var clamped = Math.max(0, Math.min(100, Number(curPct)));
-      if (out.length === 0) {
-        out.push({ x: startSec, y: clamped });
-        out.push({ x: nowSec, y: clamped });
-      } else if (nowSec - out[out.length - 1].x > 30 || out[out.length - 1].y !== clamped) {
-        out.push({ x: nowSec, y: clamped });
-      }
-    }
-    return out;
-  }
-
   function renderSvgFallbackChart(boxEl, datasets, minSec, maxSec, lowThr, critThr) {
-    var w = 860, h = 285, padL = 42, padR = 16, padT = 14, padB = 28;
-    var plotW = w - padL - padR, plotH = h - padT - padB;
-    var spanX = Math.max(1, maxSec - minSec);
-    function xOf(ep) { return padL + (((ep - minSec) / spanX) * plotW); }
-    function yOf(pct) { return padT + ((1.0 - (Math.max(0, Math.min(100, pct)) / 100.0)) * plotH); }
-
-    var svg = '<svg viewBox="0 0 ' + w + ' ' + h + '" style="width:100%;height:100%;display:block;">';
-    [0, 20, 40, 60, 80, 100].forEach(function(yv) {
-      var py = yOf(yv).toFixed(1);
-      svg += '<line x1="' + padL + '" y1="' + py + '" x2="' + (w - padR) + '" y2="' + py + '" stroke="rgba(128,128,128,0.2)" stroke-width="1"/>';
-      svg += '<text x="' + (padL - 6) + '" y="' + (Number(py) + 4) + '" text-anchor="end" font-size="11" fill="currentColor" opacity="0.7">' + yv + '%</text>';
-    });
-    var yLow = yOf(lowThr).toFixed(1), yCrit = yOf(critThr).toFixed(1);
-    svg += '<line x1="' + padL + '" y1="' + yLow + '" x2="' + (w - padR) + '" y2="' + yLow + '" stroke="#d97706" stroke-dasharray="5,4" stroke-width="1.3"/>';
-    svg += '<line x1="' + padL + '" y1="' + yCrit + '" x2="' + (w - padR) + '" y2="' + yCrit + '" stroke="#dc2626" stroke-dasharray="5,4" stroke-width="1.3"/>';
-
-    datasets.forEach(function(ds) {
-      if (ds.hidden || !ds.data || ds.data.length === 0) return;
-      var pts = ds.data.map(function(p) { return xOf(p.x).toFixed(1) + "," + yOf(p.y).toFixed(1); }).join(" ");
-      svg += '<polyline fill="none" stroke="' + ds.borderColor + '" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" points="' + pts + '"/>';
-    });
-    svg += '<text x="' + padL + '" y="' + (h - 6) + '" font-size="11" fill="currentColor" opacity="0.7">' + esc(formatAxisTs(minSec, spanX)) + '</text>';
-    svg += '<text x="' + (w - padR) + '" y="' + (h - 6) + '" text-anchor="end" font-size="11" fill="currentColor" opacity="0.7">' + esc(formatAxisTs(maxSec, spanX)) + '</text>';
-    svg += '</svg>';
-    boxEl.innerHTML = svg;
+    window.renderHbmSvgFallbackChart(boxEl, datasets, minSec, maxSec, lowThr, critThr, 860, 285);
   }
 ''' + "\n" + '''
   function renderActiveGraphInModal(payloadArg, chartReadyArg) {
@@ -1739,8 +1584,8 @@ String getParentMainControllerJs() {
             ctx.stroke();
             ctx.setLineDash([]);
             ctx.fillStyle = tickCol;
-            ctx.font = "500 10px system-ui, -apple-system, sans-serif";
-            ctx.fillText("Now", Math.max(area.left + 4, nowPx - 24), area.top + 11);
+            ctx.font = "500 11px Roboto, Helvetica, Arial, sans-serif";
+            ctx.fillText("Now", Math.max(area.left + 4, nowPx - 26), area.top + 12);
           }
         }
         [[lowThr, "#d97706", "Low " + lowThr + "%"], [critThr, "#dc2626", "Critical " + critThr + "%"]].forEach(function(spec) {
@@ -1755,8 +1600,8 @@ String getParentMainControllerJs() {
             ctx.stroke();
             ctx.setLineDash([]);
             ctx.fillStyle = spec[1];
-            ctx.font = "600 10.5px system-ui, -apple-system, sans-serif";
-            ctx.fillText(spec[2], area.left + 6, Math.max(area.top + 11, py - 4));
+            ctx.font = "600 11px Roboto, Helvetica, Arial, sans-serif";
+            ctx.fillText(spec[2], area.left + 6, Math.max(area.top + 12, py - 4));
           }
         });
         if (graphState.hoverX !== null && graphState.hoverX >= area.left && graphState.hoverX <= area.right) {
@@ -1772,6 +1617,7 @@ String getParentMainControllerJs() {
       }
     };
 
+    if (window.applyHbmChartFontDefaults) window.applyHbmChartFontDefaults();
     graphState.chartInstance = new window.Chart(cv.getContext("2d"), {
       type: "line",
       data: { datasets: chartDatasets },
@@ -1884,29 +1730,131 @@ String getConfigPageControllerJs() {
     return Boolean(r && r.ok && r.json && (!r.redirected || !r.url || r.url.indexOf("/login") === -1));
   }
 
+  function parseCfgJsonResp(r) {
+    if (!r || (r.redirected && r.url && r.url.indexOf("/login") !== -1)) {
+      return Promise.resolve({ ok: false, error: "Hub session expired — please reload the page." });
+    }
+    var ct = (r.headers && r.headers.get) ? String(r.headers.get("content-type") || "").toLowerCase() : "";
+    if (r.json && (ct.indexOf("json") !== -1 || r.ok)) {
+      return r.json().catch(function() {
+        return { ok: false, error: "HTTP " + (r.status || 0) };
+      });
+    }
+    return Promise.resolve({ ok: false, error: "HTTP " + (r.status || 0) });
+  }
+
   function esc(s) { return escapeHtml(s); }
 
   function syncSettingIdsToHubitat(inputName, ids) {
-    var cleanIds = Array.isArray(ids) ? ids.slice().sort() : [];
-    var csv = cleanIds.join(",");
-    document.querySelectorAll('input[name="settings[' + inputName + ']"]').forEach(function(h) {
-      if (h.type === "checkbox") {
-        h.checked = cleanIds.indexOf(String(h.value || "").trim()) >= 0;
-      } else {
-        h.value = csv;
-        h.setAttribute("value", csv);
+    var cleanIds = [];
+    var wantMap = {};
+    (Array.isArray(ids) ? ids : []).forEach(function(rawId) {
+      var s = String(rawId || "").trim();
+      if (s && !wantMap[s]) {
+        wantMap[s] = true;
+        cleanIds.push(s);
       }
-      try { h.dispatchEvent(new Event("change", { bubbles: true })); } catch (e1) {}
     });
-    var sel = document.querySelector('select[name="settings[' + inputName + ']"], select[name="' + inputName + '"]');
+    cleanIds.sort();
+    var csvVal = cleanIds.join(",");
+
+    document.querySelectorAll('input.rc-synced-cap-hidden[data-cap-input="' + inputName + '"]').forEach(function(oldHid) {
+      if (oldHid.parentNode) oldHid.parentNode.removeChild(oldHid);
+    });
+
+    var sel = document.querySelector('select[name="settings[' + inputName + ']"], select[name="' + inputName + '"], select[id="settings[' + inputName + ']"]');
     if (sel && sel.options) {
-      var want = {};
-      cleanIds.forEach(function(id) { want[String(id)] = true; });
-      for (var i = 0; i < sel.options.length; i++) {
-        sel.options[i].selected = Boolean(want[String(sel.options[i].value || "").trim()]);
+      sel.disabled = false;
+      sel.removeAttribute("disabled");
+      var existingOpts = {};
+      for (var oi = 0; oi < sel.options.length; oi++) {
+        existingOpts[String(sel.options[oi].value || "").trim()] = true;
       }
-      try { sel.dispatchEvent(new Event("change", { bubbles: true })); } catch (e2) {}
+      cleanIds.forEach(function(id) {
+        if (!existingOpts[id]) {
+          var opt = document.createElement("option");
+          opt.value = id;
+          opt.textContent = id;
+          sel.appendChild(opt);
+        }
+      });
+      for (var si = 0; si < sel.options.length; si++) {
+        var o = sel.options[si];
+        var ov = String(o.value || "").trim();
+        if (!ov || ov === "null" || o.disabled) continue;
+        var isSel = Boolean(wantMap[ov]);
+        o.selected = isSel;
+        if (isSel) o.setAttribute("selected", "selected");
+        else o.removeAttribute("selected");
+      }
+      try { sel.dispatchEvent(new Event("input", { bubbles: true })); } catch (e0) {}
+      try { sel.dispatchEvent(new Event("change", { bubbles: true })); } catch (e1) {}
+      try { if (window.jQuery) window.jQuery(sel).trigger("change"); } catch (e2) {}
+      return;
     }
+
+    var nativeHids = document.querySelectorAll('input[type="hidden"]:not(.rc-synced-cap-hidden)[name="settings[' + inputName + ']"]');
+    if (nativeHids && nativeHids.length > 0) {
+      nativeHids.forEach(function(hEl) {
+        hEl.disabled = false;
+        hEl.removeAttribute("disabled");
+        hEl.value = csvVal;
+        hEl.setAttribute("value", csvVal);
+        try { hEl.dispatchEvent(new Event("input", { bubbles: true })); } catch (e3) {}
+        try { hEl.dispatchEvent(new Event("change", { bubbles: true })); } catch (e4) {}
+        try { if (window.jQuery) window.jQuery(hEl).trigger("change"); } catch (e5) {}
+      });
+      var btn = document.querySelector('button.btn-device[data-elemname="' + inputName + '"]');
+      if (btn) {
+        btn.classList.toggle("device-btn-filled", cleanIds.length > 0);
+        btn.classList.toggle("device-btn-empty", cleanIds.length === 0);
+      }
+      return;
+    }
+
+    var typeMarker = document.querySelector('input[name="' + inputName + '.type"]');
+    var targetHost = (typeMarker && typeMarker.parentElement)
+      ? typeMarker.parentElement
+      : (document.getElementById("formApp") || document.querySelector('form[action*="/installedapp/"]') || document.querySelector("form"));
+    if (targetHost) {
+      var hid = document.createElement("input");
+      hid.type = "hidden";
+      hid.className = "rc-synced-cap-hidden";
+      hid.setAttribute("data-cap-input", inputName);
+      hid.id = "settings[" + inputName + "]";
+      hid.name = "settings[" + inputName + "]";
+      hid.value = csvVal;
+      hid.setAttribute("value", csvVal);
+      targetHost.appendChild(hid);
+    }
+  }
+
+  var roomsLoadedPromise = null;
+  function ensureAllHubRoomsLoaded() {
+    if (roomsLoadedPromise) return roomsLoadedPromise;
+    roomsLoadedPromise = fetch("/hub2/devicesList", { credentials: "same-origin", cache: "no-store" })
+      .then(function(r) { return (r && r.ok && (!r.redirected || !r.url || r.url.indexOf("/login") === -1)) ? r.json() : null; })
+      .then(function(data) {
+        function walk(node) {
+          if (!node) return;
+          if (Array.isArray(node)) { node.forEach(walk); return; }
+          if (typeof node === "object") {
+            var dObj = (node.data && typeof node.data === "object") ? node.data : node;
+            var rn = String(dObj.roomName || dObj.room || "").trim();
+            if (dObj.id !== null && dObj.id !== undefined && rn) {
+              var k0 = String(dObj.id).trim();
+              if (k0 && !roomsById[k0]) roomsById[k0] = rn;
+            }
+            if (Array.isArray(node.devices)) walk(node.devices);
+            if (Array.isArray(node.rooms)) walk(node.rooms);
+            if (Array.isArray(node.children)) walk(node.children);
+          }
+        }
+        walk(data);
+        return roomsById;
+      })
+      .catch(function() { return roomsById; });
+    return roomsLoadedPromise;
   }
 
   function fetchCapDevices(cap) {
@@ -1946,10 +1894,23 @@ String getConfigPageControllerJs() {
     });
   }
 
-  function mountModernDevicePicker(mountId, inputName, capName, initialSelectedIds, emptyMsg, badgeNoun) {
+  function markNotifyDevicesConfiguredDom() {
+    BOOT.notifyConfigured = true;
+    document.querySelectorAll('input[name="settings[notifyDevicesConfiguredFlag]"], input[id*="notifyDevicesConfiguredFlag"]').forEach(function(elFlag) {
+      elFlag.value = "true";
+      elFlag.setAttribute("value", "true");
+      if (elFlag.type === "checkbox") {
+        elFlag.checked = true;
+        elFlag.setAttribute("aria-checked", "true");
+      }
+    });
+  }
+
+  function mountModernDevicePicker(mountId, inputName, capName, initialSelectedIds, emptyMsg, badgeNoun, showRoom) {
     var host = document.getElementById(mountId);
     if (!host || host._hbmMounted) return;
     host._hbmMounted = true;
+    var includeRoomPill = (showRoom !== false);
 
     var selectedSet = {};
     (Array.isArray(initialSelectedIds) ? initialSelectedIds : []).forEach(function(id) {
@@ -1969,7 +1930,7 @@ String getConfigPageControllerJs() {
 
     var qInput = host.querySelector(".rc-picker-q");
     var cntBadge = host.querySelector(".rc-picker-cnt");
-    var listBox = host.querySelector(".rc-cfg-picker-list");
+    var listBox = host.querySelector(".rc-picker-list") || host.querySelector(".rc-cfg-picker-list");
     var allItems = [];
 
     function flushSelection() {
@@ -1979,6 +1940,7 @@ String getConfigPageControllerJs() {
       if (inputName === "notificationDevices") {
         BOOT.notifyIds = activeIds;
         if (typeof refreshNotificationsSectionBadges === "function") refreshNotificationsSectionBadges();
+        if (typeof syncTestNotificationButtonsState === "function") syncTestNotificationButtonsState();
       } else if (inputName === "excludedBatteryDevices") {
         BOOT.excludedIds = activeIds;
         var exBadge = document.querySelector('details[data-sec-key="excluded battery devices (optional)"] > summary .rc-cfg-acc-badge');
@@ -1990,7 +1952,8 @@ String getConfigPageControllerJs() {
       var q = String((qInput && qInput.value) || "").trim().toLowerCase();
       var shown = allItems.filter(function(it) {
         if (!q) return true;
-        return (it.name + " " + (it.room || "")).toLowerCase().indexOf(q) >= 0;
+        var hay = includeRoomPill ? (it.name + " " + (it.room || "")) : it.name;
+        return hay.toLowerCase().indexOf(q) >= 0;
       });
       if (allItems.length === 0) {
         listBox.innerHTML = '<div class="text-sm text-500 p-2">' + esc(emptyMsg) + '</div>';
@@ -2005,29 +1968,43 @@ String getConfigPageControllerJs() {
         var isOn = Boolean(selectedSet[it.id]);
         var row = document.createElement("div");
         row.className = "rc-cfg-dev-row";
-        var roomPill = it.room
-          ? ('<span class="rc-meta-pill rc-meta-room"><i class="fa-regular fa-bed-front"></i>' + esc(it.room) + '</span>')
-          : '<span class="rc-meta-pill rc-meta-room is-unassigned">Unassigned</span>';
+        var roomPill = !includeRoomPill
+          ? ""
+          : (it.room
+              ? ('<span class="rc-meta-pill rc-meta-room"><i class="fa-regular fa-bed-front"></i>' + esc(it.room) + '</span>')
+              : '<span class="rc-meta-pill rc-meta-room is-unassigned">Unassigned</span>');
         row.innerHTML = '<div class="flex align-items-center gap-2 min-w-0">' +
-          '<div class="p-inputswitch p-component p-inputswitch-fixed-width' + (isOn ? " p-highlight" : "") + '" data-pc-name="inputswitch" data-pc-section="root" style="position:relative;">' +
+          '<div class="p-inputswitch p-component p-inputswitch-fixed-width' + (isOn ? " p-highlight" : "") + '" data-pc-name="inputswitch" data-pc-section="root" data-p-highlight="' + (isOn ? "true" : "false") + '" style="position:relative;">' +
             '<input type="checkbox" role="switch" class="p-inputswitch-input" aria-label="' + esc(it.name) + '" aria-checked="' + (isOn ? "true" : "false") + '"' + (isOn ? " checked" : "") + '>' +
             '<span class="p-inputswitch-slider" data-pc-section="slider"></span>' +
           '</div>' +
-          '<span class="text-sm text-900 ml-1" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + esc(it.name) + '</span>' +
+          '<span class="text-base text-900 ml-1" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + esc(it.name) + '</span>' +
         '</div>' + roomPill;
-        row.addEventListener("click", function(e) {
-          e.preventDefault();
-          e.stopPropagation();
-          selectedSet[it.id] = !selectedSet[it.id];
-          var sw = row.querySelector(".p-inputswitch");
-          var swCb = row.querySelector(".p-inputswitch-input");
-          var nowOn = Boolean(selectedSet[it.id]);
-          if (sw) sw.classList.toggle("p-highlight", nowOn);
+        var sw = row.querySelector(".p-inputswitch");
+        var swCb = row.querySelector(".p-inputswitch-input");
+        function applyRowState(nextOn) {
+          var nowOn = Boolean(nextOn);
+          selectedSet[it.id] = nowOn;
+          if (inputName === "notificationDevices") markNotifyDevicesConfiguredDom();
+          if (sw) {
+            sw.classList.toggle("p-highlight", nowOn);
+            sw.setAttribute("data-p-highlight", nowOn ? "true" : "false");
+          }
           if (swCb) {
             swCb.checked = nowOn;
             swCb.setAttribute("aria-checked", nowOn ? "true" : "false");
           }
           flushSelection();
+        }
+        if (swCb) {
+          swCb.addEventListener("click", function(e) { e.stopPropagation(); });
+          swCb.addEventListener("change", function(e) { e.stopPropagation(); applyRowState(Boolean(swCb.checked)); });
+        }
+        row.addEventListener("click", function(e) {
+          if (e.target === swCb) return;
+          e.preventDefault();
+          e.stopPropagation();
+          applyRowState(!selectedSet[it.id]);
         });
         listBox.appendChild(row);
       });
@@ -2038,14 +2015,38 @@ String getConfigPageControllerJs() {
       qInput.addEventListener("keydown", function(e) { if (e.key === "Enter") { e.preventDefault(); e.stopPropagation(); } });
     }
 
-    fetchCapDevices(capName).then(function(items) {
+    flushSelection();
+    var roomsTask = includeRoomPill ? ensureAllHubRoomsLoaded() : Promise.resolve(roomsById);
+    Promise.all([roomsTask, fetchCapDevices(capName)]).then(function(resArr) {
+      var items = resArr[1] || [];
+      if (includeRoomPill) {
+        items.forEach(function(it) {
+          if (!it.room && roomsById[it.id]) it.room = String(roomsById[it.id]).trim();
+        });
+      }
+      var autoSelectedDefaults = false;
+      if (inputName === "notificationDevices" && BOOT.notifyConfigured !== true && items.length > 0) {
+        items.forEach(function(it) { selectedSet[it.id] = true; });
+        markNotifyDevicesConfiguredDom();
+        autoSelectedDefaults = true;
+      }
       allItems = items;
       flushSelection();
       renderRows();
+      if (autoSelectedDefaults && window.commitHubitatAppFormNow) {
+        window.commitHubitatAppFormNow(BOOT.appId, {
+          notificationDevices: BOOT.notifyIds || [],
+          excludedBatteryDevices: BOOT.excludedIds || []
+        });
+      }
     });
   }
 
   function upgradeNativeSelectsToPrimeDropdowns() {
+    document.querySelectorAll('.rc-config-section-card input[type="number"], .rc-config-section-card input[type="text"]:not(.rc-picker-q):not(.rc-tpl-title-input)').forEach(function(inp) {
+      if (inp.closest(".capability")) return;
+      inp.classList.add("p-inputtext", "p-component", "border-round-3xl");
+    });
     document.querySelectorAll('.rc-config-section-card select:not([multiple]):not(.rc-pv-select)').forEach(function(sel) {
       if (sel.closest(".capability")) return;
       sel.classList.add("rc-pv-select");
@@ -2162,17 +2163,16 @@ String getConfigPageControllerJs() {
     var sortedVars = spec.variables.slice().sort(function(a, b) { return natCmp(a.token, b.token); });
 
     host.innerHTML = '<div class="rc-tpl-box">' +
-      '<div class="rc-tpl-hdr">' +
-        '<span class="rc-tpl-title"><i class="fa-regular ' + esc(spec.headerIcon) + '"></i><span>' + esc(spec.heading) + '</span></span>' +
-        '<div class="flex align-items-center gap-2">' +
-          '<span class="text-xs font-medium rc-tpl-save-state"></span>' +
-          '<button type="button" class="p-button p-component reliability-action-button p-button-rounded rc-sensor-mini-btn rc-tpl-reset-btn" title="Restore default Title and Main Section">' +
-            '<span class="p-button-icon p-button-icon-left fa-regular fa-rotate-left"></span><span class="p-button-label">Reset Default</span>' +
-          '</button>' +
-        '</div>' +
-      '</div>' +
       '<div class="rc-tpl-field">' +
-        '<label class="rc-tpl-label">' + esc(spec.titleLabel) + '</label>' +
+        '<div class="rc-tpl-hdr">' +
+          '<label class="rc-tpl-label">' + esc(spec.titleLabel) + '</label>' +
+          '<div class="flex align-items-center gap-2">' +
+            '<span class="text-sm font-medium rc-tpl-save-state"></span>' +
+            '<button type="button" class="p-button p-component reliability-action-button p-button-rounded rc-sensor-mini-btn rc-tpl-reset-btn" title="Restore default Title and Main Section">' +
+              '<span class="p-button-icon p-button-icon-left fa-regular fa-rotate-left"></span><span class="p-button-label">Reset Default</span>' +
+            '</button>' +
+          '</div>' +
+        '</div>' +
         '<input type="text" class="p-inputtext p-component rc-tpl-title-input" maxlength="300" placeholder="Enter title text and {variables}...">' +
       '</div>' +
       '<div class="rc-tpl-field">' +
@@ -2326,8 +2326,6 @@ String getConfigPageControllerJs() {
 
     mountTemplateBuilder({
       mountId: "rcSummaryTemplateBuilder",
-      heading: "Scheduled Summary Message Template",
-      headerIcon: "fa-calendar-lines",
       titleLabel: "Summary Title (supports text, status icons, and {variables})",
       bodyLabel: "Summary Main Section (supports multi-line text, status icons, and {variables})",
       titleKey: "summaryTitle",
@@ -2338,8 +2336,6 @@ String getConfigPageControllerJs() {
 
     mountTemplateBuilder({
       mountId: "rcAlertTemplateBuilder",
-      heading: "Immediate Critical Alert Message Template",
-      headerIcon: "fa-bell-exclamation",
       titleLabel: "Alert Title (supports text, status icons, and {variables})",
       bodyLabel: "Alert Main Section (supports multi-line text, status icons, and {variables})",
       titleKey: "alertTitle",
@@ -2359,20 +2355,96 @@ String getConfigPageControllerJs() {
     }
   }
 
-  function bindTestNotificationButton(btnId, statusId, endpointPath, sentLabel) {
+  var testBtnControllers = [];
+  function syncTestNotificationButtonsState() {
+    var curIds = Array.isArray(BOOT.notifyIds) ? BOOT.notifyIds.filter(function(x) { return String(x || "").trim() !== ""; }) : [];
+    var hasDevs = curIds.length > 0;
+    testBtnControllers.forEach(function(ctrl) {
+      if (ctrl && typeof ctrl.syncAvailability === "function") ctrl.syncAvailability(hasDevs);
+    });
+  }
+
+  function bindTestNotificationButton(btnId, wrapId, defaultIconCls, defaultLabel, endpointPath, sentLabel) {
     var btn = document.getElementById(btnId);
-    var statusEl = document.getElementById(statusId);
+    var wrap = document.getElementById(wrapId) || (btn ? btn.parentElement : null);
     if (!btn || btn._rcBound) return;
     btn._rcBound = true;
+    var icoEl = btn.querySelector(".p-button-icon");
+    var lblEl = btn.querySelector(".p-button-label");
+    var inFlight = false;
+    var restoreTimer = null;
+    var disabledHoverMsg = "Select at least one Notification Device above to enable " + defaultLabel + ".";
+    var disabledHoverHtml = '<div class="text-sm line-height-3">Select at least one <strong>Notification Device</strong> above to enable <strong>' + esc(defaultLabel) + '</strong>.</div>';
+
+    function setButtonContent(iconName, txt) {
+      if (icoEl) icoEl.className = "p-button-icon p-button-icon-left fa-regular " + iconName;
+      if (lblEl) lblEl.textContent = txt;
+    }
+
+    function scheduleRestore(delayMs) {
+      if (restoreTimer) clearTimeout(restoreTimer);
+      restoreTimer = setTimeout(function() {
+        restoreTimer = null;
+        if (!inFlight) setButtonContent(defaultIconCls, defaultLabel);
+      }, delayMs);
+    }
+
+    function syncAvailability(hasDevs) {
+      if (!hasDevs) {
+        if (restoreTimer) { clearTimeout(restoreTimer); restoreTimer = null; }
+        inFlight = false;
+        setButtonContent(defaultIconCls, defaultLabel);
+        btn.disabled = true;
+        btn.classList.add("p-disabled");
+        btn.setAttribute("aria-disabled", "true");
+        if (wrap) {
+          wrap.classList.add("is-disabled-wrap");
+          wrap.setAttribute("title", disabledHoverMsg);
+          wrap.setAttribute("data-hover-html", disabledHoverHtml);
+        }
+      } else {
+        if (wrap) {
+          wrap.classList.remove("is-disabled-wrap");
+          wrap.removeAttribute("title");
+          wrap.removeAttribute("data-hover-html");
+        }
+        if (typeof window.hideRcHelpPortal === "function") window.hideRcHelpPortal();
+        if (!inFlight) {
+          btn.disabled = false;
+          btn.classList.remove("p-disabled");
+          btn.setAttribute("aria-disabled", "false");
+        }
+      }
+    }
+
+    testBtnControllers.push({ syncAvailability: syncAvailability });
+    var initIds = Array.isArray(BOOT.notifyIds) ? BOOT.notifyIds.filter(function(x) { return String(x || "").trim() !== ""; }) : [];
+    syncAvailability(initIds.length > 0);
+
     btn.addEventListener("click", function(ev) {
       ev.preventDefault();
       ev.stopPropagation();
-      if (!BOOT.accessToken || !BOOT.editorKey) {
-        if (statusEl) statusEl.textContent = "Enable OAuth in Apps Code first.";
+      if (inFlight) return;
+      var curNotifyIds = Array.isArray(BOOT.notifyIds) ? BOOT.notifyIds.filter(function(x) { return String(x || "").trim() !== ""; }) : [];
+      if (curNotifyIds.length === 0) {
+        syncAvailability(false);
         return;
       }
-      if (statusEl) statusEl.textContent = "Saving settings & sending...";
-      var saveForm = window.commitHubitatAppFormNow ? window.commitHubitatAppFormNow(BOOT.appId) : Promise.resolve(true);
+      if (!BOOT.accessToken || !BOOT.editorKey) {
+        setButtonContent("fa-triangle-exclamation", "Enable OAuth in Apps Code first");
+        scheduleRestore(4500);
+        return;
+      }
+      if (restoreTimer) { clearTimeout(restoreTimer); restoreTimer = null; }
+      inFlight = true;
+      btn.disabled = true;
+      setButtonContent("fa-spinner fa-spin", "Sending...");
+      markNotifyDevicesConfiguredDom();
+      syncSettingIdsToHubitat("notificationDevices", curNotifyIds);
+      if (Array.isArray(BOOT.excludedIds)) syncSettingIdsToHubitat("excludedBatteryDevices", BOOT.excludedIds);
+      var multiMap = { notificationDevices: curNotifyIds };
+      if (Array.isArray(BOOT.excludedIds)) multiMap.excludedBatteryDevices = BOOT.excludedIds;
+      var saveForm = window.commitHubitatAppFormNow ? window.commitHubitatAppFormNow(BOOT.appId, multiMap) : Promise.resolve(true);
       saveForm.then(function() {
         var u = String(BOOT.apiBase || ("/apps/api/" + BOOT.appId)) + endpointPath + "?access_token=" + encodeURIComponent(String(BOOT.accessToken));
         return fetch(u, {
@@ -2390,16 +2462,25 @@ String getConfigPageControllerJs() {
           })
         });
       })
-        .then(function(r) { return isCfgRespValid(r) ? r.json() : { ok: false, error: "HTTP " + (r ? r.status : 0) }; })
+        .then(parseCfgJsonResp)
         .then(function(res) {
-          if (statusEl) {
-            statusEl.textContent = (res && res.ok) ? sentLabel : ("Not sent: " + ((res && res.error) || "Select Notification Devices first"));
+          inFlight = false;
+          syncTestNotificationButtonsState();
+          if (res && res.ok) {
+            setButtonContent("fa-circle-check", sentLabel);
+            setTplSaveBadges("Saved", false);
+            scheduleRestore(3200);
+          } else {
+            setButtonContent("fa-triangle-exclamation", "Not sent: " + ((res && res.error) || "Request failed"));
+            scheduleRestore(4500);
           }
-          if (res && res.ok) setTplSaveBadges("Saved", false);
         })
         .catch(function(err) {
           if (typeof console !== "undefined" && console.warn) console.warn("[Hub Battery Monitor] Test notification failed:", err);
-          if (statusEl) statusEl.textContent = "Failed sending test notification.";
+          inFlight = false;
+          syncTestNotificationButtonsState();
+          setButtonContent("fa-triangle-exclamation", "Not sent: Request failed");
+          scheduleRestore(4500);
         });
     });
   }
@@ -2448,14 +2529,13 @@ String getConfigPageControllerJs() {
         var pCard = headerCard.closest(".mdl-card");
         if (pCard) pCard.classList.add("rc-header-section-wrapper");
       }
-      var cfgFlagIn = document.querySelector('input[name="settings[devicePoolConfiguredFlag]"], input[id*="devicePoolConfiguredFlag"]');
-      if (cfgFlagIn) {
+      document.querySelectorAll('input[name="settings[devicePoolConfiguredFlag]"], input[id*="devicePoolConfiguredFlag"], input[name="settings[notifyDevicesConfiguredFlag]"], input[id*="notifyDevicesConfiguredFlag"]').forEach(function(cfgFlagIn) {
         var flagCell = cfgFlagIn.closest(".mdl-cell") || cfgFlagIn.parentElement;
         if (flagCell && !flagCell.classList.contains("rc-config-section-card")) {
           flagCell.classList.add("native-config-hidden");
           flagCell.style.setProperty("display", "none", "important");
         }
-      }
+      });
 
       var SECTION_TITLES = {
         "thresholds and stale detection": true,
@@ -2487,8 +2567,9 @@ String getConfigPageControllerJs() {
 
       function formatSmoothingConfigBadge(smVal) {
         var s = String(smVal || "smooth").toLowerCase();
-        var map = { high: "High", light: "Light", medium: "Medium", off: "Off (Raw)", smooth: "Smooth", stepped: "Stepped" };
-        return "Curve: " + (map[s] || "Smooth");
+        if (s === "filtered") return "Curve: Filtered Smooth";
+        if (s === "stepped") return "Curve: Stepped";
+        return "Curve: Smooth";
       }
 
       function formatTrendUnitConfigBadge(uVal) {
@@ -2674,16 +2755,10 @@ String getConfigPageControllerJs() {
         });
       });
 
-      var renderTrendThresholdsPreviewAndBadge = function(changedName) {
+      var renderTrendThresholdsPreviewAndBadge = function() {
         var fIn = document.querySelector('input[name="settings[fastDrainRatePerWeek]"], input[name="fastDrainRatePerWeek"], input[id*="fastDrainRatePerWeek"]');
         var dIn = document.querySelector('input[name="settings[drainingRatePerWeek]"], input[name="drainingRatePerWeek"], input[id*="drainingRatePerWeek"]');
-        var sIn = document.querySelector('input[name="settings[stableMaxRatePerWeek]"], input[name="stableMaxRatePerWeek"], input[id*="stableMaxRatePerWeek"]');
         var uEl = document.querySelector('select[name="settings[trendRateUnit]"], select[name="trendRateUnit"], select[id*="trendRateUnit"]');
-        if (changedName === "drainingRatePerWeek" && dIn && sIn && dIn.value !== "") {
-          sIn.value = dIn.value;
-        } else if (changedName === "stableMaxRatePerWeek" && sIn && dIn && sIn.value !== "") {
-          dIn.value = sIn.value;
-        }
         var fRaw = (fIn && fIn.value !== "") ? Number(String(fIn.value).replace(",", ".")) : Number(BOOT.fastDrainRatePerWeek || 2.0);
         var dRaw = (dIn && dIn.value !== "") ? Number(String(dIn.value).replace(",", ".")) : Number(BOOT.drainingRatePerWeek || 0.25);
         var tu = uEl ? String(uEl.value || "week") : String(BOOT.trendRateUnit || "week");
@@ -2698,9 +2773,9 @@ String getConfigPageControllerJs() {
         var prevBox = document.getElementById("rcTrendThresholdsPreview");
         if (prevBox) {
           var fmtU = window.formatHbmThresholdInUnit || function(w, u) { return w + "%/week"; };
-          prevBox.innerHTML = '<div class="rc-tpl-preview mt-1">' +
+          prevBox.innerHTML = '<div class="rc-tpl-preview">' +
             '<div class="rc-tpl-preview-hdr">Active Classification Bands (Per Week · Per Day · Per Month)</div>' +
-            '<div class="flex flex-column gap-2 mt-1 text-sm">' +
+            '<div class="flex flex-column gap-2 text-sm">' +
               '<div class="flex align-items-center justify-content-between flex-wrap gap-2">' +
                 '<span class="hbm-trd-pop-badge is-fast"><i class="fa-regular fa-triangle-exclamation"></i><span>Fast Drain</span></span>' +
                 '<span class="font-semibold text-900">&ge; ' + esc(fmtU(fWk, "week")) + ' <span class="text-600 font-normal">(&ge; ' + esc(fmtU(fWk, "day")) + ' &middot; &ge; ' + esc(fmtU(fWk, "month")) + ')</span></span>' +
@@ -2717,15 +2792,15 @@ String getConfigPageControllerJs() {
           '</div>';
         }
       };
-      ["trendRateUnit", "fastDrainRatePerWeek", "drainingRatePerWeek", "stableMaxRatePerWeek"].forEach(function(nm) {
+      ["trendRateUnit", "fastDrainRatePerWeek", "drainingRatePerWeek"].forEach(function(nm) {
         document.querySelectorAll('select[name="settings[' + nm + ']"], select[name="' + nm + '"], select[id*="' + nm + '"], input[name="settings[' + nm + ']"], input[name="' + nm + '"], input[id*="' + nm + '"]').forEach(function(inp) {
           if (inp._rcTrdThrBound) return;
           inp._rcTrdThrBound = true;
-          inp.addEventListener("input", function() { renderTrendThresholdsPreviewAndBadge(nm); });
-          inp.addEventListener("change", function() { renderTrendThresholdsPreviewAndBadge(nm); });
+          inp.addEventListener("input", renderTrendThresholdsPreviewAndBadge);
+          inp.addEventListener("change", renderTrendThresholdsPreviewAndBadge);
         });
       });
-      renderTrendThresholdsPreviewAndBadge("");
+      renderTrendThresholdsPreviewAndBadge();
 
       var syncGraphingSectionBadge = function() {
         var rEl = document.querySelector('input[name="settings[historyRetentionDays]"], input[name="historyRetentionDays"], input[id*="historyRetentionDays"]');
@@ -2742,47 +2817,6 @@ String getConfigPageControllerJs() {
         gIn.addEventListener("change", syncGraphingSectionBadge);
       });
 
-      var syncHistBtn = document.getElementById("syncBatteryHistoryBtn");
-      var syncHistIco = document.getElementById("syncBatteryHistoryBtnIcon");
-      var syncHistTxt = document.getElementById("syncHistoryStatusTxt");
-      if (syncHistBtn && !syncHistBtn._rcBound) {
-        syncHistBtn._rcBound = true;
-        syncHistBtn.addEventListener("click", function(ev) {
-          ev.preventDefault();
-          ev.stopPropagation();
-          if (!BOOT.accessToken || !BOOT.editorKey) {
-            if (syncHistTxt) syncHistTxt.textContent = "Enable OAuth in Apps Code first.";
-            return;
-          }
-          if (syncHistIco) syncHistIco.className = "p-button-icon p-button-icon-left fa-regular fa-spinner fa-spin";
-          if (syncHistTxt) syncHistTxt.textContent = "Syncing history...";
-          var commitFirst = window.commitHubitatAppFormNow ? window.commitHubitatAppFormNow(BOOT.appId) : Promise.resolve(true);
-          commitFirst.then(function() {
-            var u = String(BOOT.apiBase || ("/apps/api/" + BOOT.appId)) + "/api/history/backfill?access_token=" + encodeURIComponent(String(BOOT.accessToken));
-            return fetch(u, {
-              method: "POST",
-              credentials: "same-origin",
-              headers: { "Content-Type": "application/json; charset=UTF-8" },
-              body: JSON.stringify({ editor_key: String(BOOT.editorKey) })
-            });
-          })
-            .then(function(r) { return isCfgRespValid(r) ? r.json() : { ok: false }; })
-            .then(function(res) {
-              if (syncHistIco) syncHistIco.className = "p-button-icon p-button-icon-left fa-regular fa-clock-rotate-left";
-              if (syncHistTxt) {
-                syncHistTxt.textContent = (res && res.ok)
-                  ? ("Synced " + Number(res.totalStoredPoints || 0) + " points across " + Number(res.devicesScanned || 0) + " devices")
-                  : "History sync failed.";
-              }
-            })
-            .catch(function(err) {
-              if (typeof console !== "undefined" && console.warn) console.warn("[Hub Battery Monitor] History sync failed:", err);
-              if (syncHistIco) syncHistIco.className = "p-button-icon p-button-icon-left fa-regular fa-clock-rotate-left";
-              if (syncHistTxt) syncHistTxt.textContent = "History sync failed.";
-            });
-        });
-      }
-
       ["enableScheduledSummary", "summaryFrequency", "summaryHour", "enableImmediateCritical"].forEach(function(nm) {
         document.querySelectorAll('[name="settings[' + nm + ']"], [name="' + nm + '"], [id*="' + nm + '"]').forEach(function(ctrl) {
           if (ctrl._rcNotifBadgeBound) return;
@@ -2793,16 +2827,17 @@ String getConfigPageControllerJs() {
       });
       refreshNotificationsSectionBadges();
 
-      mountModernDevicePicker("rcNotifyDevicePicker", "notificationDevices", "capability.notification", BOOT.notifyIds, "No Notification devices found on this hub.", "selected");
-      mountModernDevicePicker("rcExcludedDevicePicker", "excludedBatteryDevices", "capability.battery", BOOT.excludedIds, "No Battery devices found on this hub.", "excluded");
+      mountModernDevicePicker("rcNotifyDevicePicker", "notificationDevices", "capability.notification", BOOT.notifyIds, "No Notification devices found on this hub.", "selected", false);
+      mountModernDevicePicker("rcExcludedDevicePicker", "excludedBatteryDevices", "capability.battery", BOOT.excludedIds, "No Battery devices found on this hub.", "excluded", true);
       mountAllNotificationTemplateBuilders();
 
-      bindTestNotificationButton("sendTestSummaryBtn", "testSummaryStatusTxt", "/api/notify/test", "Summary sent!");
-      bindTestNotificationButton("sendTestAlertBtn", "testAlertStatusTxt", "/api/notify/testAlert", "Critical alert sent!");
+      bindTestNotificationButton("sendTestSummaryBtn", "sendTestSummaryBtnWrap", "fa-paper-plane", "Send Test Summary", "/api/notify/test", "Summary sent!");
+      bindTestNotificationButton("sendTestAlertBtn", "sendTestAlertBtnWrap", "fa-bell", "Send Test Critical Alert", "/api/notify/testAlert", "Critical alert sent!");
+      syncTestNotificationButtonsState();
 
       var nativeRegen = null;
       document.querySelectorAll('.rc-config-section-card button, .rc-config-section-card input[type="button"], .rc-config-section-card input[type="submit"]').forEach(function(b) {
-        if (b.id === "proxyRegenerateOAuthBtn" || b.id === "sendTestSummaryBtn" || b.id === "sendTestAlertBtn" || b.id === "syncBatteryHistoryBtn" || b.classList.contains("rc-tpl-chip") || b.classList.contains("rc-tpl-reset-btn") || b.closest(".capability")) return;
+        if (b.id === "proxyRegenerateOAuthBtn" || b.id === "sendTestSummaryBtn" || b.id === "sendTestAlertBtn" || b.classList.contains("rc-tpl-chip") || b.classList.contains("rc-tpl-reset-btn") || b.closest(".capability")) return;
         var t = ((b.getAttribute("name") || "") + " " + (b.value || "") + " " + (b.textContent || "")).toLowerCase();
         if (t.indexOf("regeneratetokenbtn") !== -1 || t.indexOf("regenerate oauth token") !== -1) {
           nativeRegen = b;
@@ -2810,6 +2845,11 @@ String getConfigPageControllerJs() {
           if (cell && !cell.querySelector("#proxyRegenerateOAuthBtn")) {
             cell.classList.add("native-config-hidden");
             cell.style.setProperty("display", "none", "important");
+            var grid = cell.closest(".mdl-grid");
+            if (grid && !grid.querySelector("#proxyRegenerateOAuthBtn")) {
+              grid.classList.add("native-config-hidden");
+              grid.style.setProperty("display", "none", "important");
+            }
           } else {
             b.classList.add("native-config-hidden");
             b.style.setProperty("display", "none", "important");
@@ -2818,7 +2858,7 @@ String getConfigPageControllerJs() {
       });
       window._rcCfgNativeRegenBtn = nativeRegen;
 
-      document.querySelectorAll('#Done, button[name*="_action_next"], input[name*="_action_next"]').forEach(function(doneBtn) {
+      document.querySelectorAll('#btnNext, #Done, button[name*="_action_next"], input[name*="_action_next"]').forEach(function(doneBtn) {
         var lblSpan = doneBtn.querySelector ? doneBtn.querySelector(".p-button-label") : null;
         if (lblSpan && String(lblSpan.textContent || "").trim() === "Next") {
           lblSpan.textContent = "Done";
@@ -2826,6 +2866,27 @@ String getConfigPageControllerJs() {
           doneBtn.textContent = "Done";
         } else if (doneBtn.tagName === "INPUT" && String(doneBtn.value || "").trim() === "Next") {
           doneBtn.value = "Done";
+        }
+      });
+
+      var flushAllConfigStateBeforeSave = function() {
+        if (Array.isArray(BOOT.notifyIds)) syncSettingIdsToHubitat("notificationDevices", BOOT.notifyIds);
+        if (Array.isArray(BOOT.excludedIds)) syncSettingIdsToHubitat("excludedBatteryDevices", BOOT.excludedIds);
+        document.querySelectorAll(".p-inputswitch").forEach(function(sw) {
+          if (sw._pvSyncState) sw._pvSyncState();
+        });
+        if (typeof window._rcBatteryCfgFlushTpl === "function") window._rcBatteryCfgFlushTpl();
+      };
+      var cfgFormEl = document.getElementById("formApp") || document.querySelector("form");
+      if (cfgFormEl && !cfgFormEl._rcCfgFlushBound) {
+        cfgFormEl._rcCfgFlushBound = true;
+        cfgFormEl.addEventListener("submit", flushAllConfigStateBeforeSave, true);
+      }
+      document.querySelectorAll('#btnNext, #Done, button[name*="_action"], input[name*="_action"]').forEach(function(actBtn) {
+        if (actBtn.closest && actBtn.closest(".rc-config-section-card")) return;
+        if (!actBtn._rcCfgFlushBound) {
+          actBtn._rcCfgFlushBound = true;
+          actBtn.addEventListener("click", flushAllConfigStateBeforeSave, true);
         }
       });
 
@@ -2936,9 +2997,7 @@ String getComparePageControllerJs() {
 
   BOOT = BOOT || {};
   var snap = BOOT.initialData || {};
-  var CHART_JS_CDN_URL = "https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js";
-  var CHART_JS_SRI = "sha384-JUh163oCRItcbPme8pYnROHQMC6fNKTBWtRG3I3I0erJkzNgL7uxKlNwcrcFKeqF";
-  var CHART_PALETTE = ["#007bff", "#e83e8c", "#20c997", "#fd7e14", "#6f42c1", "#17a2b8", "#28a745", "#dc3545", "#6610f2", "#0dcaf0", "#d97706", "#198754"];
+  var CHART_PALETTE = window.HBM_CHART_PALETTE;
 
   var cmpState = {
     data: snap,
@@ -3077,44 +3136,11 @@ String getComparePageControllerJs() {
   }
 
   function matchesBatteryExpr(pctVal, rawExpr) {
-    var expr = String(rawExpr || "").trim().replace(/%/g, "").trim();
-    if (!expr) return true;
-    var low = expr.toLowerCase();
-    if (low === "n/a" || low === "none" || low === "null") return (pctVal === null || pctVal === undefined);
-    if (pctVal === null || pctVal === undefined) return false;
-    var num = Number(pctVal);
-    var rng = expr.match(/^(-?\\d+(?:\\.\\d+)?)\\s*-\\s*(-?\\d+(?:\\.\\d+)?)$/);
-    if (rng) {
-      var rMin = Number(rng[1]), rMax = Number(rng[2]);
-      return num >= Math.min(rMin, rMax) && num <= Math.max(rMin, rMax);
-    }
-    var cmpM = expr.match(/^(<=|>=|!=|==|=|<|>)\\s*(-?\\d+(?:\\.\\d+)?)$/);
-    if (cmpM) {
-      var op = cmpM[1], target = Number(cmpM[2]);
-      if (op === "<=") return num <= target;
-      if (op === "<") return num < target;
-      if (op === ">=") return num >= target;
-      if (op === ">") return num > target;
-      if (op === "!=") return num !== target;
-      return num === target;
-    }
-    var exact = Number(expr);
-    if (!isNaN(exact)) return num === exact;
-    return String(pctVal).indexOf(expr) !== -1;
+    return window.matchesHbmBatteryExpr(pctVal, rawExpr);
   }
 
   function matchesActivityFilter(row, actKey) {
-    if (!actKey) return true;
-    if (actKey === "offline") return Boolean(row.isOffline);
-    var nowMs = Number((cmpState.data && cmpState.data.generatedAt) || Date.now());
-    var laMs = (row.lastActivityMs === null || row.lastActivityMs === undefined) ? null : Number(row.lastActivityMs);
-    var ageHrs = (laMs !== null) ? ((nowMs - laMs) / 3600000.0) : 999999;
-    if (actKey === "le_1") return !row.isOffline && ageHrs <= 1;
-    if (actKey === "le_6") return !row.isOffline && ageHrs <= 6;
-    if (actKey === "le_24") return !row.isOffline && ageHrs <= 24;
-    if (actKey === "gt_12") return Boolean(row.isOffline) || ageHrs > 12;
-    if (actKey === "gt_24") return Boolean(row.isOffline) || ageHrs > 24;
-    return true;
+    return window.matchesHbmActivityFilter(row, actKey, (cmpState.data && cmpState.data.generatedAt) || Date.now());
   }
 
   function matchesCmpFilters(row) {
@@ -3272,7 +3298,7 @@ String getComparePageControllerJs() {
     thDevFlt.innerHTML = '<div class="hbm-hdr-flt-group">' +
       '<div class="hbm-hdr-in-wrap">' +
         '<i class="fa-regular fa-magnifying-glass hbm-hdr-in-ico" aria-hidden="true"></i>' +
-        '<input type="text" id="cmpSearchInput" class="hbm-hdr-in" placeholder="Search..." value="" aria-label="Search device, room, type, driver">' +
+        '<input type="text" id="cmpSearchInput" class="p-inputtext p-component hbm-hdr-in" placeholder="Search..." value="" aria-label="Search device, room, type, driver">' +
         '<button type="button" id="cmpSearchClearBtn" class="hbm-hdr-clear-btn" title="Clear search" aria-label="Clear search"><i class="fa-regular fa-xmark"></i></button>' +
       '</div>' +
       '<div class="hbm-hdr-flt-dd">' +
@@ -3531,28 +3557,8 @@ String getComparePageControllerJs() {
     });
   }
 ''' + "\n" + '''
-  function batteryIconForRow(r) {
-    if (r.isCritical) return { ico: "fa-battery-empty", cls: "is-crit" };
-    if (r.isLow) return { ico: "fa-battery-quarter", cls: "is-low" };
-    if (r.isStale) return { ico: "fa-clock", cls: "is-stale" };
-    var pct = (r.batteryPct === null || r.batteryPct === undefined) ? null : Number(r.batteryPct);
-    if (pct === null) return { ico: "fa-battery-slash", cls: "is-stale" };
-    if (pct >= 85) return { ico: "fa-battery-full", cls: "is-ok" };
-    if (pct >= 55) return { ico: "fa-battery-three-quarters", cls: "is-ok" };
-    return { ico: "fa-battery-half", cls: "is-ok" };
-  }
-
   function renderCombinedBatteryPill(r) {
-    var bi = batteryIconForRow(r);
-    var stCls = "st-" + String(r.status || "ok");
-    var stLbl = esc(r.statusLabel || "OK");
-    var pctTxt = (r.batteryPct === null || r.batteryPct === undefined)
-      ? "&mdash;"
-      : (Math.max(0, Math.min(100, Number(r.batteryPct))) + "%");
-    return '<span class="hbm-status-pill ' + esc(stCls) + '">' +
-      '<span class="hbm-pill-left"><i class="fa-regular ' + bi.ico + '" aria-hidden="true"></i><span>' + stLbl + '</span></span>' +
-      '<span class="hbm-pill-pct">' + pctTxt + '</span>' +
-    '</span>';
+    return window.renderHbmCombinedBatteryPill(r);
   }
 
   function toggleDeviceSelected(devId, nextState) {
@@ -3689,7 +3695,7 @@ String getComparePageControllerJs() {
       var tdTrend = document.createElement("td");
       tdTrend.className = "hbm-col-trend";
       tdTrend.innerHTML = window.renderHbmTrendCellHtml
-        ? window.renderHbmTrendCellHtml(r, cmpState.trendUnit, (cmpState.data && cmpState.data.criticalThresholdPct) || 10, (cmpState.data && cmpState.data.stableMaxRatePerWeek) || 0.25)
+        ? window.renderHbmTrendCellHtml(r, cmpState.trendUnit, (cmpState.data && cmpState.data.criticalThresholdPct) || 10, (cmpState.data && cmpState.data.drainingRatePerWeek) || 0.25)
         : "";
       tr.appendChild(tdTrend);
 
@@ -3727,24 +3733,11 @@ String getComparePageControllerJs() {
     });
   }
 ''' + "\n" + '''
-  function ensureChartJsLoaded(cb) {
-    if (typeof window.Chart === "function") { cb(true); return; }
-    var existing = document.querySelector('script[src="' + CHART_JS_CDN_URL + '"]');
-    if (existing) {
-      if (existing.getAttribute("data-loaded") === "true") { cb(typeof window.Chart === "function"); return; }
-      existing.addEventListener("load", function() { cb(typeof window.Chart === "function"); }, { once: true });
-      existing.addEventListener("error", function() { cb(false); }, { once: true });
-      return;
-    }
-    var s = document.createElement("script");
-    s.src = CHART_JS_CDN_URL;
-    s.integrity = CHART_JS_SRI;
-    s.crossOrigin = "anonymous";
-    s.async = true;
-    s.onload = function() { s.setAttribute("data-loaded", "true"); cb(typeof window.Chart === "function"); };
-    s.onerror = function() { cb(false); };
-    document.head.appendChild(s);
-  }
+  var ensureChartJsLoaded = window.ensureHbmChartJsLoaded;
+  var isDarkUiTheme = window.isHbmDarkUiTheme;
+  var formatFullTs = window.formatHbmFullTs;
+  var formatAxisTs = window.formatHbmAxisTs;
+  var sliceSeriesToWindow = window.sliceHbmSeriesToWindow;
 
   function fetchHistoryPayload() {
     if (cmpState.historyCache && cmpState.historyCache.ok) return Promise.resolve(cmpState.historyCache);
@@ -3761,84 +3754,12 @@ String getComparePageControllerJs() {
       });
   }
 
-  function isDarkUiTheme() {
-    var htmlEl = document.documentElement, bodyEl = document.body;
-    var dt = (htmlEl.getAttribute("data-theme") || htmlEl.getAttribute("data-hubitat-theme") || (bodyEl && bodyEl.getAttribute("data-theme")) || "").toLowerCase();
-    if (dt === "dark") return true;
-    if (dt === "light") return false;
-    try {
-      var bg = window.getComputedStyle(bodyEl || htmlEl).backgroundColor || "";
-      var m = bg.match(/\\d+/g);
-      if (m && m.length >= 3) {
-        var lum = (0.299 * Number(m[0])) + (0.587 * Number(m[1])) + (0.114 * Number(m[2]));
-        return lum < 110;
-      }
-    } catch (eT) {}
-    return false;
-  }
-
-  function pad2(n) { return n < 10 ? ("0" + n) : String(n); }
-  function formatFullTs(epSec) {
-    var d = new Date(Number(epSec) * 1000);
-    return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate()) + " " + pad2(d.getHours()) + ":" + pad2(d.getMinutes());
-  }
-  function formatAxisTs(epSec, spanSec) {
-    var d = new Date(Number(epSec) * 1000);
-    var months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-    if (spanSec <= 2 * 86400) return months[d.getMonth()] + " " + d.getDate() + " " + pad2(d.getHours()) + ":" + pad2(d.getMinutes());
-    if (spanSec <= 370 * 86400) return months[d.getMonth()] + " " + d.getDate();
-    return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate());
-  }
   function resolveRangeWindowSeconds(rangeKey, retDays) {
     return window.resolveHbmRangeSeconds ? window.resolveHbmRangeSeconds(rangeKey, retDays) : (Math.max(1, Number(retDays || 365)) * 86400);
   }
 
-  function sliceSeriesToWindow(rawPts, startSec, nowSec, curPct) {
-    var src = Array.isArray(rawPts) ? rawPts : [];
-    var out = [], carry = null;
-    for (var i = 0; i < src.length; i++) {
-      var ep = Number(src[i][0] || 0);
-      var val = Math.max(0, Math.min(100, Number(src[i][1] || 0)));
-      if (ep < startSec) carry = [ep, val];
-      else if (ep <= nowSec + 60) out.push({ x: ep, y: val });
-    }
-    if (carry !== null && (out.length === 0 || out[0].x > startSec + 60)) {
-      out.unshift({ x: Math.max(startSec, carry[0]), y: carry[1] });
-    }
-    if (curPct !== null && curPct !== undefined) {
-      var clamped = Math.max(0, Math.min(100, Number(curPct)));
-      if (out.length === 0) {
-        out.push({ x: startSec, y: clamped });
-        out.push({ x: nowSec, y: clamped });
-      } else if (nowSec - out[out.length - 1].x > 30 || out[out.length - 1].y !== clamped) {
-        out.push({ x: nowSec, y: clamped });
-      }
-    }
-    return out;
-  }
-
   function renderSvgFallback(boxEl, datasets, minSec, maxSec, lowThr, critThr) {
-    var w = 960, h = 440, padL = 42, padR = 16, padT = 14, padB = 28;
-    var plotW = w - padL - padR, plotH = h - padT - padB, spanX = Math.max(1, maxSec - minSec);
-    function xOf(ep) { return padL + (((ep - minSec) / spanX) * plotW); }
-    function yOf(pct) { return padT + ((1.0 - (Math.max(0, Math.min(100, pct)) / 100.0)) * plotH); }
-    var svg = '<svg viewBox="0 0 ' + w + ' ' + h + '" style="width:100%;height:100%;display:block;">';
-    [0, 20, 40, 60, 80, 100].forEach(function(yv) {
-      var py = yOf(yv).toFixed(1);
-      svg += '<line x1="' + padL + '" y1="' + py + '" x2="' + (w - padR) + '" y2="' + py + '" stroke="rgba(128,128,128,0.2)" stroke-width="1"/>';
-      svg += '<text x="' + (padL - 6) + '" y="' + (Number(py) + 4) + '" text-anchor="end" font-size="11" fill="currentColor" opacity="0.7">' + yv + '%</text>';
-    });
-    svg += '<line x1="' + padL + '" y1="' + yOf(lowThr).toFixed(1) + '" x2="' + (w - padR) + '" y2="' + yOf(lowThr).toFixed(1) + '" stroke="#d97706" stroke-dasharray="5,4" stroke-width="1.3"/>';
-    svg += '<line x1="' + padL + '" y1="' + yOf(critThr).toFixed(1) + '" x2="' + (w - padR) + '" y2="' + yOf(critThr).toFixed(1) + '" stroke="#dc2626" stroke-dasharray="5,4" stroke-width="1.3"/>';
-    datasets.forEach(function(ds) {
-      if (!ds.data || ds.data.length === 0) return;
-      var pts = ds.data.map(function(p) { return xOf(p.x).toFixed(1) + "," + yOf(p.y).toFixed(1); }).join(" ");
-      svg += '<polyline fill="none" stroke="' + ds.borderColor + '" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" points="' + pts + '"/>';
-    });
-    svg += '<text x="' + padL + '" y="' + (h - 6) + '" font-size="11" fill="currentColor" opacity="0.7">' + esc(formatAxisTs(minSec, spanX)) + '</text>';
-    svg += '<text x="' + (w - padR) + '" y="' + (h - 6) + '" text-anchor="end" font-size="11" fill="currentColor" opacity="0.7">' + esc(formatAxisTs(maxSec, spanX)) + '</text>';
-    svg += '</svg>';
-    boxEl.innerHTML = svg;
+    window.renderHbmSvgFallbackChart(boxEl, datasets, minSec, maxSec, lowThr, critThr, 960, 440);
   }
 
   function buildCmpReversedPresets(retDays) {
@@ -3846,19 +3767,12 @@ String getComparePageControllerJs() {
   }
 
   function updateCmpParamUrlFields() {
-    var origin = (typeof window !== "undefined" && window.location && window.location.origin) ? window.location.origin : "";
-    var base = origin + String(BOOT.apiBase || ("/apps/api/" + BOOT.appId));
-    var idsCsv = alphaSorted.filter(function(r) { return Boolean(cmpState.selectedMap[String(r.id)]); }).map(function(r) { return String(r.id); }).join(",");
+    var ids = alphaSorted.filter(function(r) { return Boolean(cmpState.selectedMap[String(r.id)]); }).map(function(r) { return String(r.id); });
     var curMode = String((cmpState.historyCache && cmpState.historyCache.graphSmoothing) || (cmpState.data && cmpState.data.graphSmoothing) || cmpState.curveMode || "smooth");
-    var qs = "devices=" + encodeURIComponent(idsCsv) +
-      "&range=" + encodeURIComponent(String(cmpState.rangeKey || "1y")) +
-      "&curve=" + encodeURIComponent(curMode) +
-      "&thresholds=true&title=true&theme=auto" +
-      (BOOT.accessToken ? ("&access_token=" + encodeURIComponent(String(BOOT.accessToken))) : "");
-    var svgIn = el("cmpSvgParamUrl");
-    var fsIn = el("cmpFsParamUrl");
-    if (svgIn) svgIn.value = base + "/svg?" + qs;
-    if (fsIn) fsIn.value = base + "/fullscreen?" + qs;
+    var urls = window.buildHbmParameterizedGraphUrls(BOOT, ids, cmpState.rangeKey || "1y", curMode);
+    var svgIn = el("cmpSvgParamUrl"), fsIn = el("cmpFsParamUrl");
+    if (svgIn) svgIn.value = urls.svgUrl;
+    if (fsIn) fsIn.value = urls.fullscreenUrl;
   }
 
   function renderCompareGraph() {
@@ -4007,8 +3921,8 @@ String getComparePageControllerJs() {
             ctx.stroke();
             ctx.setLineDash([]);
             ctx.fillStyle = spec[1];
-            ctx.font = "600 10.5px system-ui, -apple-system, sans-serif";
-            ctx.fillText(spec[2], area.left + 6, Math.max(area.top + 11, py - 4));
+            ctx.font = "600 11px Roboto, Helvetica, Arial, sans-serif";
+            ctx.fillText(spec[2], area.left + 6, Math.max(area.top + 12, py - 4));
           }
         });
         if (cmpState.hoverX !== null && cmpState.hoverX >= area.left && cmpState.hoverX <= area.right) {
@@ -4024,6 +3938,7 @@ String getComparePageControllerJs() {
       }
     };
 
+    if (window.applyHbmChartFontDefaults) window.applyHbmChartFontDefaults();
     cmpState.chartInstance = new window.Chart(cv.getContext("2d"), {
       type: "line",
       data: { datasets: datasets },
@@ -4382,9 +4297,7 @@ String getFullscreenEmbedControllerJs() {
   BOOT = BOOT || {};
   var snap = BOOT.initialData || {};
   var spec = BOOT.spec || {};
-  var CHART_JS_CDN_URL = "https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js";
-  var CHART_JS_SRI = "sha384-JUh163oCRItcbPme8pYnROHQMC6fNKTBWtRG3I3I0erJkzNgL7uxKlNwcrcFKeqF";
-  var CHART_PALETTE = ["#007bff", "#e83e8c", "#20c997", "#fd7e14", "#6f42c1", "#17a2b8", "#28a745", "#dc3545", "#6610f2", "#0dcaf0", "#d97706", "#198754"];
+  var CHART_PALETTE = window.HBM_CHART_PALETTE;
 
   var embState = {
     devices: Array.isArray(snap.devices) ? snap.devices : [],
@@ -4409,24 +4322,7 @@ String getFullscreenEmbedControllerJs() {
     return base + path + sep + "access_token=" + encodeURIComponent(String(BOOT.accessToken || ""));
   }
 
-  function ensureChartJsLoaded(cb) {
-    if (typeof window.Chart === "function") { cb(true); return; }
-    var existing = document.querySelector('script[data-hbm-chartjs="1"]');
-    if (existing) {
-      existing.addEventListener("load", function() { cb(typeof window.Chart === "function"); });
-      existing.addEventListener("error", function() { cb(false); });
-      return;
-    }
-    var s = document.createElement("script");
-    s.src = CHART_JS_CDN_URL;
-    s.integrity = CHART_JS_SRI;
-    s.crossOrigin = "anonymous";
-    s.async = true;
-    s.setAttribute("data-hbm-chartjs", "1");
-    s.onload = function() { cb(typeof window.Chart === "function"); };
-    s.onerror = function() { cb(false); };
-    document.head.appendChild(s);
-  }
+  var ensureChartJsLoaded = window.ensureHbmChartJsLoaded;
 
   function resolveQueryDaysForEmbedRange(rk) {
     var ret = Math.max(1, Number(snap.historyRetentionDays || 365));
@@ -4461,38 +4357,14 @@ String getFullscreenEmbedControllerJs() {
       });
   }
 
-  function pad2(n) { return n < 10 ? ("0" + n) : String(n); }
-  function formatFullTs(epSec) {
-    var d = new Date(Number(epSec) * 1000);
-    return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate()) + " " + pad2(d.getHours()) + ":" + pad2(d.getMinutes());
-  }
-  function formatAxisTs(epSec, spanSec) {
-    var d = new Date(Number(epSec) * 1000);
-    var months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-    if (spanSec <= 2 * 86400) return months[d.getMonth()] + " " + d.getDate() + " " + pad2(d.getHours()) + ":" + pad2(d.getMinutes());
-    if (spanSec <= 370 * 86400) return months[d.getMonth()] + " " + d.getDate();
-    return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate());
-  }
+  var formatFullTs = window.formatHbmFullTs;
+  var formatAxisTs = window.formatHbmAxisTs;
+  var slicePts = window.sliceHbmSeriesToWindow;
   function buildReversedPresets(retDays) {
     return window.buildHbmRangePresets ? window.buildHbmRangePresets(retDays) : [{ key: "1y", lbl: "1y", days: 365 }, { key: "90d", lbl: "90d", days: 90 }, { key: "30d", lbl: "30d", days: 30 }, { key: "7d", lbl: "7d", days: 7 }];
   }
   function resolveWindowSec(rangeKey, retDays) {
     return window.resolveHbmRangeSeconds ? window.resolveHbmRangeSeconds(rangeKey, retDays) : (Math.max(1, Number(retDays || 365)) * 86400);
-  }
-  function slicePts(rawPts, startSec, nowSec, curPct) {
-    var src = Array.isArray(rawPts) ? rawPts : [], out = [], carry = null;
-    for (var i = 0; i < src.length; i++) {
-      var ep = Number(src[i][0] || 0), val = Math.max(0, Math.min(100, Number(src[i][1] || 0)));
-      if (ep < startSec) carry = [ep, val];
-      else if (ep <= nowSec + 60) out.push({ x: ep, y: val });
-    }
-    if (carry !== null && (out.length === 0 || out[0].x > startSec + 60)) out.unshift({ x: Math.max(startSec, carry[0]), y: carry[1] });
-    if (curPct !== null && curPct !== undefined) {
-      var c = Math.max(0, Math.min(100, Number(curPct)));
-      if (out.length === 0) { out.push({ x: startSec, y: c }); out.push({ x: nowSec, y: c }); }
-      else if (nowSec - out[out.length - 1].x > 30 || out[out.length - 1].y !== c) out.push({ x: nowSec, y: c });
-    }
-    return out;
   }
 
   function renderEmbed() {
@@ -4643,8 +4515,8 @@ String getFullscreenEmbedControllerJs() {
           if (nowPx > area.left + 12 && nowPx < area.right - 8) {
             ctx.beginPath(); ctx.setLineDash([3, 3]); ctx.strokeStyle = dark ? "rgba(255,255,255,0.28)" : "rgba(0,0,0,0.22)";
             ctx.moveTo(nowPx, area.top); ctx.lineTo(nowPx, area.bottom); ctx.stroke(); ctx.setLineDash([]);
-            ctx.fillStyle = tickCol; ctx.font = "500 10px system-ui, -apple-system, sans-serif";
-            ctx.fillText("Now", Math.max(area.left + 4, nowPx - 24), area.top + 11);
+            ctx.fillStyle = tickCol; ctx.font = "500 11px Roboto, Helvetica, Arial, sans-serif";
+            ctx.fillText("Now", Math.max(area.left + 4, nowPx - 26), area.top + 12);
           }
         }
         if (embState.showThresholds) {
@@ -4653,8 +4525,8 @@ String getFullscreenEmbedControllerJs() {
             if (py >= area.top && py <= area.bottom) {
               ctx.beginPath(); ctx.setLineDash([5, 4]); ctx.strokeStyle = s[1]; ctx.lineWidth = 1.25;
               ctx.moveTo(area.left, py); ctx.lineTo(area.right, py); ctx.stroke(); ctx.setLineDash([]);
-              ctx.fillStyle = s[1]; ctx.font = "600 10.5px system-ui, -apple-system, sans-serif";
-              ctx.fillText(s[2], area.left + 6, Math.max(area.top + 11, py - 4));
+              ctx.fillStyle = s[1]; ctx.font = "600 11px Roboto, Helvetica, Arial, sans-serif";
+              ctx.fillText(s[2], area.left + 6, Math.max(area.top + 12, py - 4));
             }
           });
         }
@@ -4666,6 +4538,7 @@ String getFullscreenEmbedControllerJs() {
       }
     };
 
+    if (window.applyHbmChartFontDefaults) window.applyHbmChartFontDefaults();
     embState.chartInstance = new window.Chart(cv.getContext("2d"), {
       type: "line",
       data: { datasets: allEmbDatasets },

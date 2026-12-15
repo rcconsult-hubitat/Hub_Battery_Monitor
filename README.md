@@ -9,9 +9,9 @@ Monitor every battery-powered device on your Hubitat hub in one clean, fast UI2 
 - **Drain-Rate Trends & Critical Battery Forecasting**: Calculates outlier-resistant discharge rates (`%/day`, `%/week`, or `%/month`) with configurable **Fast Drain**, **Draining**, and **Stable** thresholds, rich hover breakdown cards (3-unit rates, estimated time & calendar date to Critical, and cycle span), and dashed Critical forecast trajectories on single-device graphs.
 - **In-Header Filtering, History Graphs, Multi-Device Compare & Dashboard URLs**:
   - Sortable PrimeVue DataTable (alphabetical `A–Z, æ, ø, å` by default) with 1-click KPI filter cards and in-header **Battery Status** + `%` expression (`<=25`, `30-60`), **Trend**, **Device** search & **Driver**, **Type**, **Room**, and **Last Activity** filters.
-  - Inline 30-day sparklines, click-device-name or graph button for per-device **Chart.js** history popups (`7d`, `30d`, `90d`, `1y`, up to `10y` retention) with 6 curve/smoothing modes (`Smooth`, `Light`, `Medium`, `High`, `Off`, `Stepped`).
+  - Inline 30-day sparklines, click-device-name or graph button for per-device **Chart.js** history popups (`7d`, `30d`, `90d`, `1y`, up to `10y` retention) with 3 curve/smoothing modes (`Smooth`, `Filtered Smooth`, `Stepped`).
   - Full **Compare** sub-page with master header toggle, `Low & Critical` quick filter, and parameterized **Fullscreen** (`/fullscreen`) and **SVG** (`/svg`) URLs (`devices`, `range`, `curve`, `thresholds`, `title`, `theme`) for Hubitat or external dashboards.
-- **Customizable Scheduled Summary & Immediate Critical Alert Templates**: Separate **Title** and **Main Section** builders for recurring summaries (Daily, Every 2 Days, Weekly—skipped automatically when all devices are healthy) and deduplicated instant Critical alerts, with status icons, `{variables}`, live preview, and 1-click test buttons.
+- **Customizable Scheduled Summary & Immediate Critical Alert Templates**: Separate **Title** and **Main Section** builders for recurring summaries (Daily, Every 2 Days, Weekly—with an optional toggle to skip notifications automatically when all devices are healthy) and deduplicated instant Critical alerts, with status icons, `{variables}`, live preview, and 1-click test buttons.
 
 ## How It Works & Dashboard URL Parameters
 
