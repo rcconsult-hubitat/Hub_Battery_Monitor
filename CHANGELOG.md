@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.1.0] - 2026-12-17
+
+### Added
+- **Customizable Status, Replacement & Trend Boundaries**: Added a dedicated **Status and Trend Boundaries** configuration accordion with live visual band previews for `OK / Low / Critical` percentages, `Stale / Offline` inactivity hours, `· New` replacement badge duration (`0–30` days, default `3`) and upward jump thresholds (`+20%` standard / `+8%` low-voltage NiMH), `Fast Drain / Draining / Stable` rates, and `Collecting` warm-up days.
+- **Stable-Battery Remaining Lifetime & Critical Reserve Estimates**: Estimates time to Critical even for flat `Stable` batteries (combining full-cycle `>45d` slope, prior battery cycles, healthy same-driver/type peer baselines, and plateau quantization bounds) and reports `few days` reserve estimates on fast-draining Critical devices, with rich hover breakdown cards.
+- **Battery Swap Detection (`· New`) & Graph Annotations**: Flags newly replaced batteries with a `· New` pill mark and hover summary, and plots vertical green battery-replacement markers on single-device history charts.
+- **Color-Coded Trend Pills, Graph Range Controls & Y-Axis Scaling**: Color-coded `Trend` pills matching `Status` severity, single-device chart range selector (`Latest year` default, `Latest month`, `Latest week`) + top-right `Latest trend`, and configurable **Y-Axis Scaling** (`Adjusted Range ±10%` clamped to `0–100%` or `Full Range 0–100%`, plus `yScale=` URL support).
+- **Automatic Disabled-Device Exclusion & 1-Minute Live Refresh**: Added `Automatically exclude disabled Hubitat devices` (enabled by default), 1-minute live auto-refresh while open, `Cache-Control: no-store` + `60s` live refresh wrapper on `/svg`, simplified single-unit `Last Activity` labels, unified UI2 blue back arrows, and multi-page `docs/` user guides with screenshots.
+
 ## [1.0.1] - 2026-12-15
 
 ### Changed & Improved

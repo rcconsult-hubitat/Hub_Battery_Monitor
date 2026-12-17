@@ -14,9 +14,14 @@ import java.util.zip.GZIPOutputStream
 
 @Field static ConcurrentHashMap<String, String> STATIC_ASSET_CACHE = new ConcurrentHashMap<String, String>()
 @Field static ConcurrentHashMap<String, Object> HISTORY_RUNTIME_CACHE = new ConcurrentHashMap<String, Object>()
-@Field static final String APP_VERSION = "1.0.1"
-@Field static final String STATIC_BUNDLE_VERSION = "hbm45"
+@Field static final String APP_VERSION = "1.1.0"
+@Field static final String STATIC_BUNDLE_VERSION = "hbm59"
 @Field static final Boolean FEATURE_SHOW_BATTERY_TYPE = false
+@Field static final int DEFAULT_REPLACEMENT_BADGE_DAYS = 3
+@Field static final int DEFAULT_REPLACEMENT_JUMP_PCT = 20
+@Field static final int DEFAULT_LOW_REPLACEMENT_JUMP_PCT = 8
+@Field static final int DEFAULT_COLLECTING_MIN_DAYS = 3
+@Field static final int MAX_SWAP_EVENTS_PER_DEVICE = 16
 @Field static final String BATTERY_HISTORY_FILE = "rc_battery_monitor_history.json.gz"
 @Field static final int DEFAULT_HISTORY_RETENTION_DAYS = 365
 @Field static final int MAX_HISTORY_RETENTION_DAYS = 3650
@@ -94,7 +99,7 @@ definition(
     description: "Clean UI2 battery and stale-activity monitor with automatic battery device discovery, Low & Critical thresholds, and independent configurable scheduled summaries and immediate critical alerts.",
     category: "Utility",
     menu: "Apps",
-    version: "1.0.1",
+    version: "1.1.0",
     iconUrl: "",
     iconX2Url: "",
     installOnOpen: true,
@@ -224,14 +229,32 @@ void ensureInitialInstallDefaults() {
     if (settings?.staleHours == null) {
         app.updateSetting("staleHours", [value: 24, type: "number"])
     }
+    if (settings?.replacementBadgeDays == null) {
+        app.updateSetting("replacementBadgeDays", [value: DEFAULT_REPLACEMENT_BADGE_DAYS, type: "number"])
+    }
+    if (settings?.replacementJumpPct == null) {
+        app.updateSetting("replacementJumpPct", [value: DEFAULT_REPLACEMENT_JUMP_PCT, type: "number"])
+    }
+    if (settings?.lowLevelReplacementJumpPct == null) {
+        app.updateSetting("lowLevelReplacementJumpPct", [value: DEFAULT_LOW_REPLACEMENT_JUMP_PCT, type: "number"])
+    }
     if (settings?.historyRetentionDays == null) {
         app.updateSetting("historyRetentionDays", [value: DEFAULT_HISTORY_RETENTION_DAYS, type: "number"])
+    }
+    if (settings?.graphSmoothing == null) {
+        app.updateSetting("graphSmoothing", [value: "smooth", type: "enum"])
+    }
+    if (settings?.graphYScale == null) {
+        app.updateSetting("graphYScale", [value: "adjusted", type: "enum"])
     }
     if (settings?.fastDrainRatePerWeek == null) {
         app.updateSetting("fastDrainRatePerWeek", [value: 2.0, type: "decimal"])
     }
     if (settings?.drainingRatePerWeek == null) {
         app.updateSetting("drainingRatePerWeek", [value: 0.25, type: "decimal"])
+    }
+    if (settings?.collectingMinDays == null) {
+        app.updateSetting("collectingMinDays", [value: DEFAULT_COLLECTING_MIN_DAYS, type: "number"])
     }
     if (settings?.enableScheduledSummary == null) {
         app.updateSetting("enableScheduledSummary", [value: "false", type: "bool"])
@@ -250,6 +273,9 @@ void ensureInitialInstallDefaults() {
     }
     if (settings?.enableImmediateCritical == null) {
         app.updateSetting("enableImmediateCritical", [value: "false", type: "bool"])
+    }
+    if (settings?.excludeDisabledDevices == null) {
+        app.updateSetting("excludeDisabledDevices", [value: "true", type: "bool"])
     }
     if (settings?.enableInfo == null) {
         app.updateSetting("enableInfo", [value: "true", type: "bool"])

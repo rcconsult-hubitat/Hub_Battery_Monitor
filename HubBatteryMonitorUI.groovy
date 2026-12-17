@@ -45,7 +45,7 @@ String getCriticalAntiFoucCss() {
 .page-content, .content, .mdl-layout__content { padding-top: 0 !important; margin-top: 0 !important; }
 .mdl-cell, [class*="mdl-cell--"] { padding-left: 0 !important; padding-right: 0 !important; margin: 0 !important; width: 100% !important; max-width: 100% !important; box-sizing: border-box !important; overflow: visible !important; }
 div[style*="pre-wrap"] { white-space: normal !important; }
-.native-config-hidden, a[href*="configPage"]:not(#topGearConfigBtn):not(#openConfigPageBtn), button[name*="toConfigPage"], button[name*="configPage"]:not(#topGearConfigBtn):not(#openConfigPageBtn), input[name*="toConfigPage"], .mdl-cell:has(a[href*="configPage"]:not(#topGearConfigBtn):not(#openConfigPageBtn)):not(:has(#dataCollectionProxyCard)), .mdl-cell:has([name*="toConfigPage"]):not(:has(#dataCollectionProxyCard)), a[href*="comparePage"]:not(#compareGraphsBtn):not(#cmpExitFullscreenBtn), button[name*="toComparePage"], input[name*="toComparePage"], .mdl-cell:has(a[href*="comparePage"]:not(#compareGraphsBtn):not(#cmpExitFullscreenBtn)), .mdl-cell:has([name*="toComparePage"]), button[name*="backToMainFromCompare"], input[name*="backToMainFromCompare"], .mdl-cell:has([name*="backToMainFromCompare"]):not(:has(.rc-hub-topbar)), .mdl-cell:has(.rc-seed-marker):not(:has(#dataCollectionProxyCard)), .mdl-cell:has(input[name*="devicePoolConfiguredFlag"]):not(:has(#dataCollectionProxyCard)), .mdl-card:has(.rc-seed-marker):not(:has(#dataCollectionProxyCard)) { display: none !important; visibility: hidden !important; height: 0 !important; margin: 0 !important; padding: 0 !important; }
+.native-config-hidden, a[href*="configPage"]:not(#topGearConfigBtn):not(#openConfigPageBtn), button[name*="toConfigPage"], button[name*="configPage"]:not(#topGearConfigBtn):not(#openConfigPageBtn), input[name*="toConfigPage"], .mdl-cell:has(a[href*="configPage"]:not(#topGearConfigBtn):not(#openConfigPageBtn)):not(:has(#dataCollectionProxyCard)), .mdl-cell:has([name*="toConfigPage"]):not(:has(#dataCollectionProxyCard)), a[href*="comparePage"]:not(#compareGraphsBtn):not(#cmpExitFullscreenBtn), button[name*="toComparePage"], input[name*="toComparePage"], .mdl-cell:has(a[href*="comparePage"]:not(#compareGraphsBtn):not(#cmpExitFullscreenBtn)), .mdl-cell:has([name*="toComparePage"]), a[href$="/mainPage"]:not(#compareBackBtn):not(#rcBackToParentLink):not(#batteryTable), button[name*="backToMainFromCompare"], input[name*="backToMainFromCompare"], .mdl-cell:has(a[href$="/mainPage"]:not(#compareBackBtn):not(#rcBackToParentLink)):not(:has(.rc-hub-topbar)):not(:has(#hbmCompareRoot)), .mdl-cell:has([name*="backToMainFromCompare"]):not(:has(.rc-hub-topbar)), .mdl-cell:has(.rc-seed-marker):not(:has(#dataCollectionProxyCard)), .mdl-cell:has(input[name*="devicePoolConfiguredFlag"]):not(:has(#dataCollectionProxyCard)), .mdl-card:has(.rc-seed-marker):not(:has(#dataCollectionProxyCard)) { display: none !important; visibility: hidden !important; height: 0 !important; margin: 0 !important; padding: 0 !important; }
 div.capability, .mdl-cell.capability, .rc-config-section-card div.capability, .rc-config-section-card .mdl-cell.capability { position: fixed !important; left: -9999px !important; top: -9999px !important; width: 320px !important; height: 24px !important; opacity: 0 !important; pointer-events: none !important; z-index: -1 !important; }
 .rc-help-popup { visibility: hidden; opacity: 0; pointer-events: none; position: absolute; }
 .rc-modal-overlay:not(.rc-modal-open) { display: none !important; }
@@ -74,8 +74,11 @@ html body .rc-hub-topbar :is(a, button, span).p-button.p-button-text.home-page-i
   color: var(--hubitat-control-text, var(--text-color, var(--text-primary, #363636))) !important;
   text-decoration: none !important;
 }
-#divAppUISettings #rcBackToParentLink { text-decoration: none !important; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+#divAppUISettings #rcBackToParentLink { color: var(--primary-color, #3f51b5) !important; background: transparent !important; border: none !important; box-shadow: none !important; text-decoration: none !important; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
 #divAppUISettings #rcBackToParentLink > i { pointer-events: none; }
+.rc-blue-back-btn { color: var(--primary-color, #3f51b5) !important; background: transparent !important; border: none !important; box-shadow: none !important; padding: 0.25rem 0.5rem !important; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; text-decoration: none !important; }
+.rc-blue-back-btn:hover { opacity: 0.82; }
+.rc-blue-back-btn > i { pointer-events: none; }
 .p-inputtext, .p-dropdown-label, .p-dropdown-item, .p-button, .p-component { font-family: var(--font-family, Roboto, Helvetica, Arial, sans-serif); font-size: 1rem; }
 input.p-inputtext { font-family: var(--font-family, Roboto, Helvetica, Arial, sans-serif) !important; font-size: 1rem !important; }
 .p-dropdown { cursor: pointer; user-select: none; display: inline-flex !important; align-items: center !important; position: relative; margin: 0 !important; box-sizing: border-box !important; vertical-align: middle; }
@@ -204,7 +207,13 @@ table.hbm-table.p-datatable-table tbody tr:hover td { background: var(--surface-
 .hbm-graph-dialog { width: min(960px, calc(100vw - 24px)) !important; max-width: calc(100vw - 24px) !important; max-height: calc(100vh - 28px) !important; background: var(--bg-primary) !important; color: var(--text-primary) !important; border: 1px solid var(--surface-border, var(--border-color)) !important; border-radius: var(--border-radius, 0.5rem) !important; box-shadow: 0 12px 36px rgba(0, 0, 0, 0.28) !important; overflow: hidden !important; }
 .hbm-graph-dialog .p-dialog-header { padding: 1rem 1.25rem !important; border-bottom: 1px solid var(--surface-border, var(--border-color)) !important; display: flex !important; align-items: center !important; justify-content: space-between !important; gap: 0.75rem !important; background: var(--bg-primary) !important; }
 .hbm-graph-dialog .p-dialog-content { padding: 1.25rem !important; overflow-y: auto !important; display: flex !important; flex-direction: column !important; gap: 1rem !important; background: var(--bg-primary) !important; }
-.hbm-graph-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.hbm-graph-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; width: 100%; }
+.hbm-graph-range-wrap { display: inline-flex; align-items: center; min-width: 12rem; }
+.hbm-graph-range-wrap .rc-pv-dropdown-bulk { contain: none !important; min-width: 12rem !important; width: auto !important; }
+.hbm-graph-range-wrap .rc-pv-opt-txt { overflow: visible !important; text-overflow: clip !important; }
+.hbm-graph-trend-wrap { display: inline-flex; align-items: center; gap: 0.5rem; margin-left: auto; flex-wrap: wrap; }
+.hbm-graph-trend-lbl { font-size: 0.875rem; font-weight: 500; color: var(--text-secondary); white-space: nowrap; }
+.hbm-trend-cell.hbm-graph-trend-pill { min-width: 0 !important; width: auto !important; gap: 0.5rem; }
 .hbm-range-pills { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
 .hbm-range-pill { height: 2.4rem; padding: 0 1rem; border-radius: 999px; border: 1px solid var(--surface-border, var(--border-color)) !important; background: var(--bg-primary) !important; color: var(--text-primary); font-family: var(--font-family, Roboto, Helvetica, Arial, sans-serif); font-size: 0.875rem; font-weight: 500; line-height: 1; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 0.375rem; transition: all 0.12s ease; }
 .hbm-range-pill:hover { border-color: var(--primary-color, #3f51b5) !important; }
@@ -215,9 +224,12 @@ table.hbm-table.p-datatable-table tbody tr:hover td { background: var(--surface-
 .hbm-legend-chip:hover { border-color: var(--primary-color, #3f51b5); }
 .hbm-legend-chip.is-hidden-series { opacity: 0.42; text-decoration: line-through; }
 .hbm-legend-dot { width: 0.58rem; height: 0.58rem; border-radius: 50%; flex-shrink: 0; }
-.hbm-status-pill { display: inline-flex; align-items: center; justify-content: space-between; vertical-align: middle; gap: 0.5rem; font-size: 0.875rem; font-weight: 600; padding: 0.25rem 0.75rem; border-radius: 999px; white-space: nowrap; line-height: 1.25; font-variant-numeric: tabular-nums; box-sizing: border-box; }
-.hbm-bat-cell .hbm-status-pill { width: 9.25rem; min-width: 9.25rem; justify-content: space-between; }
-tbody.is-compound-status .hbm-bat-cell .hbm-status-pill { width: 12.75rem; min-width: 12.75rem; }
+.hbm-status-pill { display: inline-flex; align-items: center; justify-content: space-between; vertical-align: middle; gap: 0.5rem; font-size: 0.875rem; font-weight: 600; padding: 0.25rem 0.75rem; border-radius: 999px; white-space: nowrap; line-height: 1.25; font-variant-numeric: tabular-nums; box-sizing: border-box; outline: none; }
+.hbm-status-pill.has-repl-info { cursor: help; transition: filter 0.12s ease, box-shadow 0.12s ease; }
+.hbm-status-pill.has-repl-info:hover, .hbm-status-pill.has-repl-info:focus-visible { filter: brightness(0.96); box-shadow: 0 0 0 1px color-mix(in srgb, currentColor 32%, transparent); }
+[data-theme="dark"] .hbm-status-pill.has-repl-info:hover, [data-theme="dark"] .hbm-status-pill.has-repl-info:focus-visible, [data-hubitat-theme="dark"] .hbm-status-pill.has-repl-info:hover, [data-hubitat-theme="dark"] .hbm-status-pill.has-repl-info:focus-visible { filter: brightness(1.08); }
+.hbm-bat-cell .hbm-status-pill { min-width: 9.25rem; width: 9.25rem; justify-content: space-between; }
+tbody.is-compound-status .hbm-bat-cell .hbm-status-pill { min-width: 12.75rem; width: auto; }
 .hbm-pill-left { display: inline-flex; align-items: center; gap: 0.375rem; min-width: 0; }
 .hbm-status-pill i { font-size: 0.875rem; line-height: 1; display: inline-flex; align-items: center; flex-shrink: 0; }
 .hbm-pill-sep { opacity: 0.52; font-weight: 400; }
@@ -233,17 +245,18 @@ tbody.is-compound-status .hbm-bat-cell .hbm-status-pill { width: 12.75rem; min-w
 [data-theme="dark"] .hbm-status-pill.st-stale, [data-hubitat-theme="dark"] .hbm-status-pill.st-stale { color: var(--orange-300, #fdba74); }
 .hbm-act-stale { color: var(--orange-700, #c2410c); font-weight: 600; }
 [data-theme="dark"] .hbm-act-stale, [data-hubitat-theme="dark"] .hbm-act-stale { color: var(--orange-300, #fdba74); }
-.hbm-trend-cell { display: inline-flex; align-items: center; gap: 0.36rem; white-space: nowrap; font-variant-numeric: tabular-nums; font-size: 1rem; line-height: 1.3; cursor: help; padding: 0.14rem 0.38rem; margin: -0.14rem -0.38rem; border-radius: 0.35rem; outline: none; transition: background-color 0.12s ease; }
-.hbm-trend-cell:hover, .hbm-trend-cell:focus-visible { background: var(--surface-hover, rgba(128, 128, 128, 0.12)); }
-.hbm-trend-cell i { font-size: 0.875rem; width: 0.95rem; text-align: center; flex-shrink: 0; }
-.hbm-trend-cell.tr-fast { color: var(--red-700, #b91c1c); font-weight: 600; }
-.hbm-trend-cell.tr-draining { color: var(--text-primary); font-weight: 500; }
-.hbm-trend-cell.tr-stable { color: var(--text-secondary); font-weight: 400; }
-.hbm-trend-cell.tr-collecting { color: var(--text-secondary); opacity: 0.72; font-style: italic; font-size: 0.875rem; }
-.hbm-trend-eta { font-size: 0.875rem; color: var(--text-secondary); font-weight: 500; }
-.hbm-trend-cell.tr-fast .hbm-trend-eta { color: var(--red-600, #dc2626); font-weight: 600; }
+.hbm-trend-cell { display: inline-flex; align-items: center; justify-content: space-between; vertical-align: middle; gap: 0.625rem; min-width: 12.75rem; white-space: nowrap; font-variant-numeric: tabular-nums; font-size: 0.875rem; font-weight: 600; line-height: 1.25; cursor: help; padding: 0.25rem 0.75rem; border-radius: 999px; box-sizing: border-box; outline: none; transition: filter 0.12s ease, box-shadow 0.12s ease; }
+.hbm-trend-cell:hover, .hbm-trend-cell:focus-visible { filter: brightness(0.96); box-shadow: 0 0 0 1px color-mix(in srgb, currentColor 32%, transparent); }
+[data-theme="dark"] .hbm-trend-cell:hover, [data-theme="dark"] .hbm-trend-cell:focus-visible, [data-hubitat-theme="dark"] .hbm-trend-cell:hover, [data-hubitat-theme="dark"] .hbm-trend-cell:focus-visible { filter: brightness(1.08); }
+.hbm-trend-cell i { font-size: 0.875rem; line-height: 1; display: inline-flex; align-items: center; flex-shrink: 0; }
+.hbm-trend-cell.tr-fast { background: color-mix(in srgb, var(--red-500, #ef4444) 16%, transparent); color: var(--red-700, #b91c1c); }
+.hbm-trend-cell.tr-draining { background: color-mix(in srgb, var(--yellow-500, #eab308) 18%, transparent); color: var(--yellow-800, #92400e); }
+.hbm-trend-cell.tr-stable { background: color-mix(in srgb, var(--green-500, #22c55e) 15%, transparent); color: var(--green-700, #15803d); }
+.hbm-trend-cell.tr-collecting { background: var(--surface-ground, rgba(128, 128, 128, 0.14)); color: var(--text-secondary); font-weight: 500; }
+.hbm-trend-eta { font-size: 0.875rem; font-weight: 700; font-variant-numeric: tabular-nums; margin-left: auto; }
 [data-theme="dark"] .hbm-trend-cell.tr-fast, [data-hubitat-theme="dark"] .hbm-trend-cell.tr-fast { color: var(--red-400, #f87171); }
-[data-theme="dark"] .hbm-trend-cell.tr-fast .hbm-trend-eta, [data-hubitat-theme="dark"] .hbm-trend-cell.tr-fast .hbm-trend-eta { color: var(--red-300, #fca5a5); }
+[data-theme="dark"] .hbm-trend-cell.tr-draining, [data-hubitat-theme="dark"] .hbm-trend-cell.tr-draining { color: var(--yellow-300, #fde047); }
+[data-theme="dark"] .hbm-trend-cell.tr-stable, [data-hubitat-theme="dark"] .hbm-trend-cell.tr-stable { color: var(--green-400, #4ade80); }
 .hbm-trd-pop { display: flex; flex-direction: column; gap: 0.75rem; font-variant-numeric: tabular-nums; }
 .hbm-trd-pop-hdr { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; padding-bottom: 0.5rem; border-bottom: 1px solid var(--surface-border, var(--border-color)); }
 .hbm-trd-pop-title { font-weight: 700; font-size: 1rem; color: var(--text-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
@@ -251,10 +264,12 @@ tbody.is-compound-status .hbm-bat-cell .hbm-status-pill { width: 12.75rem; min-w
 .hbm-trd-pop-badge i { font-size: 0.75rem; line-height: 1; display: inline-flex; align-items: center; }
 .hbm-trd-pop-badge.is-fast { background: color-mix(in srgb, var(--red-500, #ef4444) 16%, transparent); color: var(--red-700, #b91c1c); }
 .hbm-trd-pop-badge.is-draining { background: color-mix(in srgb, var(--yellow-500, #eab308) 18%, transparent); color: var(--yellow-800, #92400e); }
+.hbm-trd-pop-badge.is-stale { background: color-mix(in srgb, var(--orange-500, #f97316) 16%, transparent); color: var(--orange-800, #9a3412); }
 .hbm-trd-pop-badge.is-stable { background: color-mix(in srgb, var(--green-500, #22c55e) 15%, transparent); color: var(--green-700, #15803d); }
 .hbm-trd-pop-badge.is-collecting { background: var(--surface-ground, rgba(128, 128, 128, 0.14)); color: var(--text-secondary); }
 [data-theme="dark"] .hbm-trd-pop-badge.is-fast, [data-hubitat-theme="dark"] .hbm-trd-pop-badge.is-fast { color: var(--red-400, #f87171); }
 [data-theme="dark"] .hbm-trd-pop-badge.is-draining, [data-hubitat-theme="dark"] .hbm-trd-pop-badge.is-draining { color: var(--yellow-300, #fde047); }
+[data-theme="dark"] .hbm-trd-pop-badge.is-stale, [data-hubitat-theme="dark"] .hbm-trd-pop-badge.is-stale { color: var(--orange-300, #fdba74); }
 [data-theme="dark"] .hbm-trd-pop-badge.is-stable, [data-hubitat-theme="dark"] .hbm-trd-pop-badge.is-stable { color: var(--green-400, #4ade80); }
 .hbm-trd-pop-rates { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.36rem; }
 .hbm-trd-pop-rate-box { display: flex; flex-direction: column; align-items: center; gap: 0.12rem; padding: 0.4rem 0.3rem; border-radius: 0.42rem; border: 1px solid var(--surface-border, var(--border-color)); background: var(--surface-ground, rgba(128, 128, 128, 0.05)); }
@@ -319,21 +334,32 @@ window.padHbm2=function(n){return n<10?("0"+n):String(n);};
 window.formatHbmFullTs=function(epSec){var d=new Date(Number(epSec)*1000);return d.getFullYear()+"-"+window.padHbm2(d.getMonth()+1)+"-"+window.padHbm2(d.getDate())+" "+window.padHbm2(d.getHours())+":"+window.padHbm2(d.getMinutes());};
 window.formatHbmAxisTs=function(epSec,spanSec){var d=new Date(Number(epSec)*1000),ms=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];if(spanSec<=2*86400)return ms[d.getMonth()]+" "+d.getDate()+" "+window.padHbm2(d.getHours())+":"+window.padHbm2(d.getMinutes());if(spanSec<=370*86400)return ms[d.getMonth()]+" "+d.getDate();return d.getFullYear()+"-"+window.padHbm2(d.getMonth()+1)+"-"+window.padHbm2(d.getDate());};
 window.sliceHbmSeriesToWindow=function(rawPts,startSec,nowSec,curPct){var src=Array.isArray(rawPts)?rawPts:[],out=[],carry=null;for(var i=0;i<src.length;i++){var ep=Number(src[i][0]||0),val=Math.max(0,Math.min(100,Number(src[i][1]||0)));if(ep<startSec)carry=[ep,val];else if(ep<=nowSec+60)out.push({x:ep,y:val});}if(carry!==null&&(out.length===0||out[0].x>startSec+60))out.unshift({x:Math.max(startSec,carry[0]<startSec?startSec:carry[0]),y:carry[1]});if(curPct!==null&&curPct!==undefined){var c=Math.max(0,Math.min(100,Number(curPct)));if(out.length===0){out.push({x:startSec,y:c});out.push({x:nowSec,y:c});}else if(nowSec-out[out.length-1].x>30||out[out.length-1].y!==c)out.push({x:nowSec,y:c});}return out;};
-window.renderHbmSvgFallbackChart=function(boxEl,datasets,minSec,maxSec,lowThr,critThr,wArg,hArg){var w=wArg||860,h=hArg||285,padL=42,padR=16,padT=14,padB=28,plotW=w-padL-padR,plotH=h-padT-padB,spanX=Math.max(1,maxSec-minSec);function xOf(ep){return padL+(((ep-minSec)/spanX)*plotW);}function yOf(pct){return padT+((1.0-(Math.max(0,Math.min(100,pct))/100.0))*plotH);}var svg='<svg viewBox="0 0 '+w+" "+h+'" style="width:100%;height:100%;display:block;font-family:Roboto,Helvetica,Arial,sans-serif;">';[0,20,40,60,80,100].forEach(function(yv){var py=yOf(yv).toFixed(1);svg+='<line x1="'+padL+'" y1="'+py+'" x2="'+(w-padR)+'" y2="'+py+'" stroke="rgba(128,128,128,0.2)" stroke-width="1"/><text x="'+(padL-6)+'" y="'+(Number(py)+4)+'" text-anchor="end" font-size="11" fill="currentColor" opacity="0.7">'+yv+"%</text>";});svg+='<line x1="'+padL+'" y1="'+yOf(lowThr).toFixed(1)+'" x2="'+(w-padR)+'" y2="'+yOf(lowThr).toFixed(1)+'" stroke="#d97706" stroke-dasharray="5,4" stroke-width="1.3"/><line x1="'+padL+'" y1="'+yOf(critThr).toFixed(1)+'" x2="'+(w-padR)+'" y2="'+yOf(critThr).toFixed(1)+'" stroke="#dc2626" stroke-dasharray="5,4" stroke-width="1.3"/>';datasets.forEach(function(ds){if(ds.hidden||!ds.data||ds.data.length===0)return;var pts=ds.data.map(function(p){return xOf(p.x).toFixed(1)+","+yOf(p.y).toFixed(1);}).join(" ");svg+='<polyline fill="none" stroke="'+ds.borderColor+'" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" points="'+pts+'"/>';});svg+='<text x="'+padL+'" y="'+(h-6)+'" font-size="11" fill="currentColor" opacity="0.7">'+escapeHtml(window.formatHbmAxisTs(minSec,spanX))+'</text><text x="'+(w-padR)+'" y="'+(h-6)+'" text-anchor="end" font-size="11" fill="currentColor" opacity="0.7">'+escapeHtml(window.formatHbmAxisTs(maxSec,spanX))+"</text></svg>";boxEl.innerHTML=svg;};
+window.computeHbmYAxisBounds=function(datasets,rawYScale){var mode=String(rawYScale||"adjusted").trim().toLowerCase();if(mode!=="adjusted")return{min:0,max:100,stepSize:20};var minV=101,maxV=-1,cnt=0;(Array.isArray(datasets)?datasets:[]).forEach(function(ds){if(!ds||ds.hidden||!Array.isArray(ds.data))return;ds.data.forEach(function(pt){var y=(pt&&typeof pt==="object")?Number(pt.y):Number(pt);if(!isNaN(y)){var c=Math.max(0,Math.min(100,y));if(c<minV)minV=c;if(c>maxV)maxV=c;cnt++;}});});if(cnt===0||minV>maxV)return{min:0,max:100,stepSize:20};var padMin=Math.max(0,minV-10),padMax=Math.min(100,maxV+10);if((padMax-padMin)<20){if(padMax>=100)padMin=Math.max(0,80);else if(padMin<=0)padMax=Math.min(100,20);else{var mid=(padMin+padMax)*0.5;padMin=Math.max(0,mid-10);padMax=Math.min(100,padMin+20);}}var rawSpan=padMax-padMin,step=(rawSpan<=35)?5:((rawSpan<=70)?10:20),yMin=Math.max(0,Math.floor(padMin/step)*step),yMax=Math.min(100,Math.ceil(padMax/step)*step),snapSpan=yMax-yMin;if(step===5&&snapSpan>40){step=10;yMin=Math.max(0,Math.floor(padMin/step)*step);yMax=Math.min(100,Math.ceil(padMax/step)*step);snapSpan=yMax-yMin;}if(step===10&&snapSpan>80){step=20;yMin=0;yMax=100;}if(yMax<=yMin){yMin=0;yMax=100;step=20;}return{min:yMin,max:yMax,stepSize:step};};
+window.renderHbmSvgFallbackChart=function(boxEl,datasets,minSec,maxSec,lowThr,critThr,wArg,hArg,swapsArg,yScaleArg){var w=wArg||860,h=hArg||285,padL=42,padR=16,padT=14,padB=28,plotW=w-padL-padR,plotH=h-padT-padB,spanX=Math.max(1,maxSec-minSec),swaps=Array.isArray(swapsArg)?swapsArg:[],yb=window.computeHbmYAxisBounds(datasets,yScaleArg),yMin=yb.min,yMax=yb.max,ySpan=Math.max(1,yMax-yMin);function xOf(ep){return padL+(((ep-minSec)/spanX)*plotW);}function yOf(pct){return padT+((1.0-((Math.max(yMin,Math.min(yMax,pct))-yMin)/ySpan))*plotH);}var svg='<svg viewBox="0 0 '+w+" "+h+'" style="width:100%;height:100%;display:block;font-family:Roboto,Helvetica,Arial,sans-serif;">';for(var yv=yMin;yv<=yMax;yv+=yb.stepSize){var py=yOf(yv).toFixed(1);svg+='<line x1="'+padL+'" y1="'+py+'" x2="'+(w-padR)+'" y2="'+py+'" stroke="rgba(128,128,128,0.2)" stroke-width="1"/><text x="'+(padL-6)+'" y="'+(Number(py)+4)+'" text-anchor="end" font-size="11" fill="currentColor" opacity="0.7">'+yv+"%</text>";}if(lowThr>=yMin&&lowThr<=yMax)svg+='<line x1="'+padL+'" y1="'+yOf(lowThr).toFixed(1)+'" x2="'+(w-padR)+'" y2="'+yOf(lowThr).toFixed(1)+'" stroke="#d97706" stroke-dasharray="5,4" stroke-width="1.3"/>';if(critThr>=yMin&&critThr<=yMax)svg+='<line x1="'+padL+'" y1="'+yOf(critThr).toFixed(1)+'" x2="'+(w-padR)+'" y2="'+yOf(critThr).toFixed(1)+'" stroke="#dc2626" stroke-dasharray="5,4" stroke-width="1.3"/>';swaps.forEach(function(sw){if(!sw||sw.epSec<minSec||sw.epSec>maxSec)return;var sx=xOf(sw.epSec).toFixed(1),anc=(Number(sx)>(w-padR-125))?"end":"start",tx=(anc==="end")?(Number(sx)-4):(Number(sx)+4);svg+='<line x1="'+sx+'" y1="'+padT+'" x2="'+sx+'" y2="'+(padT+plotH)+'" stroke="#16a34a" stroke-dasharray="4,3" stroke-width="1.35"/><text x="'+tx.toFixed(1)+'" y="'+(padT+12)+'" text-anchor="'+anc+'" font-size="11" font-weight="600" fill="#16a34a">'+escapeHtml("Replaced "+sw.fromPct+"%→"+sw.toPct+"%")+"</text>";});datasets.forEach(function(ds){if(ds.hidden||!ds.data||ds.data.length===0)return;var pts=ds.data.map(function(p){return xOf(p.x).toFixed(1)+","+yOf(p.y).toFixed(1);}).join(" ");svg+='<polyline fill="none" stroke="'+ds.borderColor+'" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" points="'+pts+'"/>';});svg+='<text x="'+padL+'" y="'+(h-6)+'" font-size="11" fill="currentColor" opacity="0.7">'+escapeHtml(window.formatHbmAxisTs(minSec,spanX))+'</text><text x="'+(w-padR)+'" y="'+(h-6)+'" text-anchor="end" font-size="11" fill="currentColor" opacity="0.7">'+escapeHtml(window.formatHbmAxisTs(maxSec,spanX))+"</text></svg>";boxEl.innerHTML=svg;};
 window.hbmBatteryIconForRow=function(r){if(r.isCritical)return{ico:"fa-battery-empty",cls:"is-crit"};if(r.isLow)return{ico:"fa-battery-quarter",cls:"is-low"};if(r.isStale)return{ico:"fa-clock",cls:"is-stale"};var pct=(r.batteryPct===null||r.batteryPct===undefined)?null:Number(r.batteryPct);if(pct===null)return{ico:"fa-battery-slash",cls:"is-stale"};if(pct>=85)return{ico:"fa-battery-full",cls:"is-ok"};if(pct>=55)return{ico:"fa-battery-three-quarters",cls:"is-ok"};return{ico:"fa-battery-half",cls:"is-ok"};};
-window.renderHbmCombinedBatteryPill=function(r){var bi=window.hbmBatteryIconForRow(r),stCls="st-"+String(r.status||"ok"),stLbl=escapeHtml(r.statusLabel||"OK"),pctTxt=(r.batteryPct===null||r.batteryPct===undefined)?"&mdash;":(Math.max(0,Math.min(100,Number(r.batteryPct)))+"%");return'<span class="hbm-status-pill '+escapeHtml(stCls)+'"><span class="hbm-pill-left"><i class="fa-regular '+bi.ico+'" aria-hidden="true"></i><span>'+stLbl+'</span></span><span class="hbm-pill-pct">'+pctTxt+"</span></span>";};
+window.buildHbmReplacedPopupHtml=function(r,badgeDaysArg){if(!r||!r.isRecentlyReplaced)return"";var bDays=Math.max(1,Number(badgeDaysArg!==undefined&&badgeDaysArg!==null?badgeDaysArg:3)),dLbl=bDays+(bDays===1?" day":" days"),nm=escapeHtml(r.name||"Battery Replaced"),rel=escapeHtml(r.lastReplacedRel||"Recently"),ts=r.lastReplacedText?escapeHtml(r.lastReplacedText):"",fr=(r.replacedFromPct!==null&&r.replacedFromPct!==undefined)?Number(r.replacedFromPct):null,to=(r.replacedToPct!==null&&r.replacedToPct!==undefined)?Number(r.replacedToPct):null,cur=(r.batteryPct!==null&&r.batteryPct!==undefined)?(Math.max(0,Math.min(100,Number(r.batteryPct)))+"%"):"&mdash;",jumpTxt=(fr!==null&&to!==null)?(fr+"% &rarr; "+to+"% (+"+Math.max(0,to-fr)+"%)"):"Detected";return'<div class="hbm-trd-pop"><div class="hbm-trd-pop-hdr"><span class="hbm-trd-pop-title">'+nm+'</span><span class="hbm-trd-pop-badge is-stable"><i class="fa-regular fa-arrows-rotate" aria-hidden="true"></i><span>New Battery</span></span></div><div class="hbm-trd-pop-rows"><div class="hbm-trd-pop-row"><span class="hbm-trd-pop-k">Replaced</span><span class="hbm-trd-pop-v">'+rel+(ts?(" &middot; "+ts):"")+'</span></div><div class="hbm-trd-pop-row"><span class="hbm-trd-pop-k">Detected Jump</span><span class="hbm-trd-pop-v">'+jumpTxt+'</span></div><div class="hbm-trd-pop-row"><span class="hbm-trd-pop-k">Current Level</span><span class="hbm-trd-pop-v">'+cur+'</span></div></div><div class="hbm-trd-pop-note">Marked with <strong>&middot; New</strong> on Status for <strong>'+escapeHtml(dLbl)+'</strong> after a battery replacement is detected.</div></div>';};
+window.renderHbmCombinedBatteryPill=function(r,badgeDaysArg){var bi=window.hbmBatteryIconForRow(r),stCls="st-"+String(r.status||"ok")+(r.isRecentlyReplaced?" has-repl-info":""),stLbl=escapeHtml(r.statusLabel||"OK"),pctTxt=(r.batteryPct===null||r.batteryPct===undefined)?"&mdash;":(Math.max(0,Math.min(100,Number(r.batteryPct)))+"%"),popAttr=r.isRecentlyReplaced?(' tabindex="0" data-help-width="340" data-hover-html="'+escapeHtml(window.buildHbmReplacedPopupHtml(r,badgeDaysArg))+'"'):"";return'<span class="hbm-status-pill '+escapeHtml(stCls)+'"'+popAttr+'><span class="hbm-pill-left"><i class="fa-regular '+bi.ico+'" aria-hidden="true"></i><span>'+stLbl+'</span></span><span class="hbm-pill-pct">'+pctTxt+"</span></span>";};
 window.matchesHbmBatteryExpr=function(pctVal,rawExpr){var expr=String(rawExpr||"").trim().replace(/%/g,"").trim();if(!expr)return true;var low=expr.toLowerCase();if(low==="n/a"||low==="none"||low==="null")return(pctVal===null||pctVal===undefined);if(pctVal===null||pctVal===undefined)return false;var num=Number(pctVal),rng=expr.match(/^(-?\\d+(?:\\.\\d+)?)\\s*-\\s*(-?\\d+(?:\\.\\d+)?)$/);if(rng){var rMin=Number(rng[1]),rMax=Number(rng[2]);return num>=Math.min(rMin,rMax)&&num<=Math.max(rMin,rMax);}var cmpM=expr.match(/^(<=|>=|!=|==|=|<|>)\\s*(-?\\d+(?:\\.\\d+)?)$/);if(cmpM){var op=cmpM[1],t=Number(cmpM[2]);if(op==="<=")return num<=t;if(op===">=")return num>=t;if(op==="<")return num<t;if(op===">")return num>t;if(op==="!=")return num!==t;return num===t;}if(/^-?\\d+(?:\\.\\d+)?$/.test(expr))return String(num).indexOf(expr)===0||num===Number(expr);return false;};
 window.matchesHbmActivityFilter=function(row,actKey,nowMsArg){if(!actKey)return true;if(actKey==="offline")return Boolean(row.isOffline);var nowMs=Number(nowMsArg||Date.now()),laMs=(row.lastActivityMs===null||row.lastActivityMs===undefined)?null:Number(row.lastActivityMs),ageHrs=(laMs!==null)?((nowMs-laMs)/3600000.0):999999;if(actKey==="le_1")return!row.isOffline&&ageHrs<=1;if(actKey==="le_6")return!row.isOffline&&ageHrs<=6;if(actKey==="le_24")return!row.isOffline&&ageHrs<=24;if(actKey==="gt_12")return Boolean(row.isOffline)||ageHrs>12;if(actKey==="gt_24")return Boolean(row.isOffline)||ageHrs>24;return true;};
-window.buildHbmParameterizedGraphUrls=function(boot,devIds,rangeKey,curveMode){var origin=(typeof window!=="undefined"&&window.location&&window.location.origin)?window.location.origin:"",base=origin+String((boot&&boot.apiBase)||("/apps/api/"+((boot&&boot.appId)||""))),idsCsv=(Array.isArray(devIds)?devIds:[]).map(String).filter(Boolean).join(","),curveStr=String(curveMode||"smooth").toLowerCase(),tok=(boot&&boot.accessToken)?String(boot.accessToken):"",qs="devices="+encodeURIComponent(idsCsv)+"&range="+encodeURIComponent(String(rangeKey||"1y"))+"&curve="+encodeURIComponent(curveStr)+"&thresholds=true&title=true&theme=auto"+(tok?("&access_token="+encodeURIComponent(tok)):"");return{svgUrl:base+"/svg?"+qs,fullscreenUrl:base+"/fullscreen?"+qs};};
+window.buildHbmParameterizedGraphUrls=function(boot,devIds,rangeKey,curveMode,yScaleMode){var origin=(typeof window!=="undefined"&&window.location&&window.location.origin)?window.location.origin:"",base=origin+String((boot&&boot.apiBase)||("/apps/api/"+((boot&&boot.appId)||""))),idsCsv=(Array.isArray(devIds)?devIds:[]).map(String).filter(Boolean).join(","),curveStr=String(curveMode||"smooth").toLowerCase(),yScaleStr=(String(yScaleMode||"adjusted").toLowerCase()==="full")?"full":"adjusted",tok=(boot&&boot.accessToken)?String(boot.accessToken):"",qs="devices="+encodeURIComponent(idsCsv)+"&range="+encodeURIComponent(String(rangeKey||"1y"))+"&curve="+encodeURIComponent(curveStr)+"&yScale="+encodeURIComponent(yScaleStr)+"&thresholds=true&title=true&theme=auto"+(tok?("&access_token="+encodeURIComponent(tok)):"");return{svgUrl:base+"/svg?"+qs,fullscreenUrl:base+"/fullscreen?"+qs};};
 window.copyHbmInputUrl=function(btn){var targetId=btn?btn.getAttribute("data-copy-target"):"",inp=targetId?document.getElementById(targetId):null;if(!inp)return;inp.select();if(navigator.clipboard&&window.isSecureContext)navigator.clipboard.writeText(inp.value);else{try{document.execCommand("copy");}catch(eCp){}}var orig=btn.getAttribute("data-orig-html")||btn.innerHTML;btn.setAttribute("data-orig-html",orig);btn.innerHTML='<span class="p-button-icon p-button-icon-left fa-regular fa-check"></span><span class="p-button-label">Copied!</span>';setTimeout(function(){btn.innerHTML=orig;},1500);};
 window.formatHbmDrainValue=function(dpd,unit){var d=Number(dpd||0),u=String(unit||"week").toLowerCase();if(!(d>0))return"0%";var mult=(u==="day")?1:((u==="month")?30.4375:7),suf=(u==="day")?"%/day":((u==="month")?"%/month":"%/week"),val=d*mult,str;if(val>=10)str=String(Math.round(val));else if(val>=0.1)str=val.toFixed(1);else str=val.toFixed(2);return"-"+str+suf;};
-window.buildHbmRangePresets=function(retDays){var d=Math.max(1,Number(retDays||365)),lbl=(d%365===0)?((d/365)+"y"):(d+"d"),base=[{key:"1y",lbl:"1y",days:365},{key:"90d",lbl:"90d",days:90},{key:"30d",lbl:"30d",days:30},{key:"7d",lbl:"7d",days:7}];if(d>365)return[{key:"all",lbl:"All ("+lbl+")",days:d}].concat(base);if(d<365)return[{key:"all",lbl:"All ("+lbl+")",days:d}].concat(base.filter(function(p){return p.days<d;}));return base;};
-window.resolveHbmRangeSeconds=function(rangeKey,retDays){var maxD=Math.max(1,Number(retDays||365)),days=maxD;if(rangeKey==="7d")days=7;else if(rangeKey==="30d")days=30;else if(rangeKey==="90d")days=90;else if(rangeKey==="1y")days=365;return Math.min(maxD,days)*86400;};
-window.formatHbmEtaShort=function(dtc){if(dtc===null||dtc===undefined)return"";var d=Number(dtc);if(isNaN(d)||d<=0||d>730)return"";if(d<14){var dy=Math.max(1,Math.round(d));return"~"+dy+(dy===1?" day":" days");}if(d<90){var wk=Math.max(1,Math.round(d/7));return"~"+wk+(wk===1?" week":" weeks");}var mo=Math.max(1,Math.round(d/30.4375));return"~"+mo+(mo===1?" month":" months");};
-window.formatHbmEstDate=function(dtc){var d=Number(dtc);if(isNaN(d)||d<=0||d>730)return"";var dt=new Date(Date.now()+Math.round(d*86400000)),ms=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];return ms[dt.getMonth()]+" "+dt.getDate()+", "+dt.getFullYear();};
+window.normalizeHbmRangeKey=function(rk){var k=String(rk||"1y").trim().toLowerCase();if(k==="7d"||k==="1w"||k==="week")return"7d";if(k==="30d"||k==="1m"||k==="month")return"30d";return"1y";};
+window.buildHbmRangePresets=function(){return[{key:"1y",lbl:"Latest year",days:365},{key:"30d",lbl:"Latest month",days:30},{key:"7d",lbl:"Latest week",days:7}];};
+window.resolveHbmRangeSeconds=function(rangeKey,retDays){var maxD=Math.max(1,Number(retDays||365)),k=String(rangeKey||"1y").trim().toLowerCase(),days=365;if(k==="7d"||k==="1w"||k==="week")days=7;else if(k==="30d"||k==="1m"||k==="month")days=30;else if(k==="90d")days=90;else if(k==="all")days=maxD;return Math.min(maxD,days)*86400;};
+window.mountOrSyncHbmRangeDropdown=function(hostEl,selectId,activeKey,onChange){if(!hostEl)return;var norm=window.normalizeHbmRangeKey(activeKey),presets=window.buildHbmRangePresets(),sel=document.getElementById(selectId);if(!sel||!hostEl.contains(sel)){hostEl.innerHTML="";sel=document.createElement("select");sel.id=selectId;sel.className="rc-pv-select rc-pv-select-bulk hbm-range-select";sel.setAttribute("data-pv-unit","1");sel.setAttribute("aria-label","Graph time range");sel.innerHTML=presets.map(function(p){return'<option value="'+p.key+'" data-icon="fa-calendar" data-icon-cls="is-muted"'+(p.key===norm?" selected":"")+">"+escapeHtml(p.lbl)+"</option>";}).join("");hostEl.appendChild(sel);sel.addEventListener("change",function(){if(typeof onChange==="function")onChange(window.normalizeHbmRangeKey(sel.value));});if(window.initHubitatPrimeDropdowns)window.initHubitatPrimeDropdowns(hostEl);}else if(sel.value!==norm){sel.value=norm;if(sel._pvSync)sel._pvSync();}};
+window.formatHbmWeeklyTrendText=function(dpd){var wk=Number(dpd||0)*7.0;if(!(wk>0.005))return"0.0% / week";var s=(wk>=10)?String(Math.round(wk)):((wk>=0.1)?wk.toFixed(1):wk.toFixed(2));return"-"+s+"% / week";};
+''' + "\n" + '''
+window.renderHbmGraphLatestTrendHtml=function(rows,unit,critThr,stableMaxWk,fastMinWk,collectMinDaysArg){var list=Array.isArray(rows)?rows:[],cThr=Number(critThr||10),sMaxWk=Number(stableMaxWk||0.25),fMinWk=Number(fastMinWk||2.0),cMinD=Math.max(2,Number(collectMinDaysArg||3)),u=String(unit||"week").toLowerCase();if(list.length===0)return"";if(list.length===1){var r=list[0],st=String(r.trendState||"collecting"),dpd=Number(r.drainPerDay||0),dtc=(r.daysToCritical!==undefined)?r.daysToCritical:null,estDtc=(r.estLifetimeDays!==undefined&&r.estLifetimeDays!==null)?r.estLifetimeDays:dtc,atCrit=(r.batteryPct!==null&&r.batteryPct!==undefined&&Number(r.batteryPct)<=cThr),popAttr=' tabindex="0" data-help-width="380" data-hover-html="'+escapeHtml(window.buildHbmTrendPopupHtml(r,u,cThr,sMaxWk,cMinD))+'"';if(st==="collecting"){return'<span class="hbm-graph-trend-lbl">Latest trend</span><span class="hbm-trend-cell hbm-graph-trend-pill tr-collecting"'+popAttr+'><span class="hbm-pill-left"><i class="fa-regular fa-clock" aria-hidden="true"></i><span>Collecting</span></span></span>';}if(st==="stable"||!(dpd>0)){var stEta=atCrit?window.formatHbmCriticalRemShort(r):window.formatHbmEtaShort(estDtc),stWk=window.formatHbmWeeklyTrendText(dpd);return'<span class="hbm-graph-trend-lbl">Latest trend</span><span class="hbm-trend-cell hbm-graph-trend-pill tr-stable"'+popAttr+'><span class="hbm-pill-left"><i class="fa-regular fa-arrow-right" aria-hidden="true"></i><span>'+escapeHtml(stWk)+'</span></span>'+(stEta?('<span class="hbm-trend-eta">&middot; '+escapeHtml(stEta)+"</span>"):"")+"</span>";}var wkTxt=window.formatHbmWeeklyTrendText(dpd),etaShort=atCrit?window.formatHbmCriticalRemShort(r):window.formatHbmEtaShort(dtc),isFast=(st==="fast"),cls=isFast?"tr-fast":"tr-draining",ico=isFast?"fa-triangle-exclamation":"fa-arrow-down";return'<span class="hbm-graph-trend-lbl">Latest trend</span><span class="hbm-trend-cell hbm-graph-trend-pill '+cls+'"'+popAttr+'><span class="hbm-pill-left"><i class="fa-regular '+ico+'" aria-hidden="true"></i><span>'+escapeHtml(wkTxt)+'</span></span>'+(etaShort?('<span class="hbm-trend-eta">&middot; '+escapeHtml(etaShort)+"</span>"):"")+"</span>";}var evalRows=[],fastCnt=0,drainCnt=0,stableCnt=0,collCnt=0,sumDpd=0;list.forEach(function(r){var st=String(r.trendState||"collecting"),d=Math.max(0,Number(r.drainPerDay||0));if(st==="collecting"){collCnt++;}else{evalRows.push(r);sumDpd+=d;if(st==="fast")fastCnt++;else if(st==="draining")drainCnt++;else stableCnt++;}});if(evalRows.length===0){return'<span class="hbm-graph-trend-lbl">Latest trend</span><span class="hbm-trend-cell hbm-graph-trend-pill tr-collecting"><span class="hbm-pill-left"><i class="fa-regular fa-clock" aria-hidden="true"></i><span>Collecting ('+list.length+')</span></span></span>';}var avgDpd=sumDpd/evalRows.length,avgWk=avgDpd*7.0,mCls=(avgWk>=fMinWk)?"tr-fast":((avgWk>=sMaxWk)?"tr-draining":"tr-stable"),mIco=(mCls==="tr-fast")?"fa-triangle-exclamation":((mCls==="tr-draining")?"fa-arrow-down":"fa-arrow-right"),mBadge=(mCls==="tr-fast")?"is-fast":((mCls==="tr-draining")?"is-draining":"is-stable"),mPop='<div class="hbm-trd-pop"><div class="hbm-trd-pop-hdr"><span class="hbm-trd-pop-title">Plotted Devices ('+list.length+')</span><span class="hbm-trd-pop-badge '+mBadge+'"><i class="fa-regular '+mIco+'" aria-hidden="true"></i><span>Average</span></span></div><div class="hbm-trd-pop-rows"><div class="hbm-trd-pop-row"><span class="hbm-trd-pop-k">Average Weekly Drain</span><span class="hbm-trd-pop-v">'+escapeHtml(window.formatHbmWeeklyTrendText(avgDpd))+'</span></div><div class="hbm-trd-pop-row"><span class="hbm-trd-pop-k">Fast Drain / Draining</span><span class="hbm-trd-pop-v">'+fastCnt+" / "+drainCnt+'</span></div><div class="hbm-trd-pop-row"><span class="hbm-trd-pop-k">Stable / Collecting</span><span class="hbm-trd-pop-v">'+stableCnt+" / "+collCnt+'</span></div></div></div>';return'<span class="hbm-graph-trend-lbl">Latest trend</span><span class="hbm-trend-cell hbm-graph-trend-pill '+mCls+'" tabindex="0" data-help-width="340" data-hover-html="'+escapeHtml(mPop)+'"><span class="hbm-pill-left"><i class="fa-regular '+mIco+'" aria-hidden="true"></i><span>Avg '+escapeHtml(window.formatHbmWeeklyTrendText(avgDpd))+"</span></span></span>";};
+window.getHbmDeviceSwapsInWindow=function(row,payloadSwapsMap,minSec,maxSec){var id=String((row&&row.id)||""),raw=(payloadSwapsMap&&Array.isArray(payloadSwapsMap[id]))?payloadSwapsMap[id]:((row&&Array.isArray(row.swapEvents))?row.swapEvents:[]),out=[];raw.forEach(function(sw){if(!Array.isArray(sw)||sw.length<3)return;var ep=Number(sw[0]||0),fr=Number(sw[1]||0),to=Number(sw[2]||0);if(ep>=minSec&&ep<=maxSec+120)out.push({epSec:ep,fromPct:fr,toPct:to,devName:(row&&row.name)||""});});return out;};
+window.findHbmSwapNearPoint=function(swaps,xSec){if(!Array.isArray(swaps)||swaps.length===0)return null;var best=null,bestDt=2400;for(var i=0;i<swaps.length;i++){var dt=Math.abs(Number(swaps[i].epSec||0)-Number(xSec||0));if(dt<=bestDt){bestDt=dt;best=swaps[i];}}return best;};
+window.drawHbmSwapAnnotations=function(ctx,xScale,area,swaps,isDark){if(!ctx||!xScale||!area||!Array.isArray(swaps)||swaps.length===0)return;var col=isDark?"#4ade80":"#16a34a",bgBox=isDark?"rgba(30,30,36,0.88)":"rgba(255,255,255,0.9)",lastLabelRight=-9999;ctx.save();swaps.forEach(function(sw,idx){var px=xScale.getPixelForValue(sw.epSec);if(!(px>=area.left&&px<=area.right))return;ctx.beginPath();ctx.setLineDash([4,3]);ctx.strokeStyle=col;ctx.lineWidth=1.35;ctx.moveTo(px,area.top);ctx.lineTo(px,area.bottom);ctx.stroke();ctx.setLineDash([]);var lbl="Replaced "+sw.fromPct+"%→"+sw.toPct+"%";ctx.font="600 11px Roboto, Helvetica, Arial, sans-serif";var tw=ctx.measureText(lbl).width,padX=5,boxW=tw+(padX*2),tx=px+5;if(tx+boxW>area.right-2)tx=px-boxW-5;tx=Math.max(area.left+2,Math.min(tx,area.right-boxW-2));var ty=area.top+6+((tx<lastLabelRight+6)?16:0);if(ty+15<=area.bottom-8){ctx.fillStyle=bgBox;ctx.fillRect(tx,ty,boxW,15);ctx.fillStyle=col;ctx.fillText(lbl,tx+padX,ty+11);if(ty===area.top+6)lastLabelRight=tx+boxW;}});ctx.restore();};
+window.formatHbmEtaShort=function(dtc){if(dtc===null||dtc===undefined)return"";var d=Number(dtc);if(isNaN(d)||d<=0||d>1825)return"";if(d<14){var dy=Math.max(1,Math.round(d));return"~"+dy+(dy===1?" day":" days");}if(d<90){var wk=Math.max(1,Math.round(d/7));return"~"+wk+(wk===1?" week":" weeks");}if(d<548){var mo=Math.max(1,Math.round(d/30.4375));return"~"+mo+(mo===1?" month":" months");}var yr=Math.round((d/365.25)*2)/2;return"~"+yr+(yr===1?" year":" years");};
+window.formatHbmEstDate=function(dtc,approxMonthOnly){var d=Number(dtc);if(isNaN(d)||d<=0||d>1825)return"";var dt=new Date(Date.now()+Math.round(d*86400000)),ms=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];if(approxMonthOnly)return ms[dt.getMonth()]+" "+dt.getFullYear();return ms[dt.getMonth()]+" "+dt.getDate()+", "+dt.getFullYear();};
 window.formatHbmThresholdInUnit=function(wkVal,unit){var w=Math.max(0.01,Number(wkVal||0.25)),dpd=w/7.0,u=String(unit||"week").toLowerCase(),mult=(u==="day")?1:((u==="month")?30.4375:7),suf=(u==="day")?"%/day":((u==="month")?"%/month":"%/week"),v=dpd*mult,s=(v>=10)?String(Math.round(v*10)/10):((v>=0.1)?String(Math.round(v*100)/100):v.toFixed(2));return s+suf;};
-window.buildHbmTrendPopupHtml=function(r,unit,critThr,stableMaxWk){var st=String((r&&r.trendState)||"collecting"),dpd=Number((r&&r.drainPerDay)||0),dtc=(r&&r.daysToCritical!==undefined)?r.daysToCritical:null,span=Number((r&&r.trendSpanDays)||0),hCnt=Number((r&&r.historyCount)||0),cThr=Number(critThr||10),sMaxWk=Number(stableMaxWk||0.25),curPct=(r&&r.batteryPct!==null&&r.batteryPct!==undefined)?Number(r.batteryPct):null,u=String(unit||"week").toLowerCase(),nm=escapeHtml((r&&r.name)||"Battery Trend"),curTxt=(curPct!==null)?(Math.max(0,Math.min(100,curPct))+"%"):"&mdash;",hTxt=(hCnt>0)?(" ("+hCnt+(hCnt===1?" reading":" readings")+")"):"",bCls="is-collecting",bIco="fa-clock",bLbl="Collecting";if(st==="fast"){bCls="is-fast";bIco="fa-triangle-exclamation";bLbl="Fast Drain";}else if(st==="draining"&&dpd>0){bCls="is-draining";bIco="fa-arrow-down";bLbl="Draining";}else if(st==="stable"||!(dpd>0)&&st!=="collecting"){bCls="is-stable";bIco="fa-arrow-right";bLbl="Stable";}var hdr='<div class="hbm-trd-pop-hdr"><span class="hbm-trd-pop-title">'+nm+'</span><span class="hbm-trd-pop-badge '+bCls+'"><i class="fa-regular '+bIco+'" aria-hidden="true"></i><span>'+bLbl+"</span></span></div>";if(st==="collecting"){var recTxt=(span>0)?(span.toFixed(1)+" days"+hTxt):("0 days"+hTxt);return'<div class="hbm-trd-pop">'+hdr+'<div class="hbm-trd-pop-note">Collecting daily battery medians &mdash; at least <strong>3 distinct days</strong> in the current battery cycle are required to calculate an outlier-proof drain rate.</div><div class="hbm-trd-pop-rows"><div class="hbm-trd-pop-row"><span class="hbm-trd-pop-k">Current Battery</span><span class="hbm-trd-pop-v">'+curTxt+'</span></div><div class="hbm-trd-pop-row"><span class="hbm-trd-pop-k">Recorded Cycle Span</span><span class="hbm-trd-pop-v">'+escapeHtml(recTxt)+"</span></div></div></div>";}var winDays=Math.max(1,Math.round(span)),winTxt=winDays+(winDays===1?" day window":" days window");if(st==="stable"||!(dpd>0)){var stSpan=(span>0)?(winTxt+hTxt):("Active"+hTxt),stThrLbl=window.formatHbmThresholdInUnit(sMaxWk,u);return'<div class="hbm-trd-pop">'+hdr+'<div class="hbm-trd-pop-note">Flat or negligible discharge (<code>&lt; '+escapeHtml(stThrLbl)+'</code> drop across daily median readings).</div><div class="hbm-trd-pop-rows"><div class="hbm-trd-pop-row"><span class="hbm-trd-pop-k">Current Battery</span><span class="hbm-trd-pop-v">'+curTxt+'</span></div><div class="hbm-trd-pop-row"><span class="hbm-trd-pop-k">Cycle History</span><span class="hbm-trd-pop-v">'+escapeHtml(stSpan)+"</span></div></div></div>";}var rates='<div class="hbm-trd-pop-rates"><div class="hbm-trd-pop-rate-box'+(u==="day"?" is-active":"")+'"><span class="hbm-trd-pop-rate-lbl">Per Day</span><span class="hbm-trd-pop-rate-val">'+escapeHtml(window.formatHbmDrainValue(dpd,"day"))+'</span></div><div class="hbm-trd-pop-rate-box'+(u==="week"?" is-active":"")+'"><span class="hbm-trd-pop-rate-lbl">Per Week</span><span class="hbm-trd-pop-rate-val">'+escapeHtml(window.formatHbmDrainValue(dpd,"week"))+'</span></div><div class="hbm-trd-pop-rate-box'+(u==="month"?" is-active":"")+'"><span class="hbm-trd-pop-rate-lbl">Per Month</span><span class="hbm-trd-pop-rate-val">'+escapeHtml(window.formatHbmDrainValue(dpd,"month"))+"</span></div></div>",etaRow="";if(curPct!==null&&curPct<=cThr){etaRow='<div class="hbm-trd-pop-row"><span class="hbm-trd-pop-k">Critical ('+cThr+'%)</span><span class="hbm-trd-pop-v is-crit">At / below threshold</span></div>';}else if(dtc!==null&&Number(dtc)>0){var dRound=Math.max(1,Math.round(Number(dtc))),dWord=dRound+(dRound===1?" day":" days"),eShort=window.formatHbmEtaShort(dtc),eDate=window.formatHbmEstDate(dtc),etaLead=(dRound<14)?("~"+dWord):(eShort?(eShort+" ("+dWord+")"):dWord),etaVal=etaLead+(eDate?(" &middot; ~"+escapeHtml(eDate)):"");etaRow='<div class="hbm-trd-pop-row"><span class="hbm-trd-pop-k">Est. to Critical ('+cThr+'%)</span><span class="hbm-trd-pop-v'+(st==="fast"?" is-crit":"")+'">'+etaVal+"</span></div>";}var cycTxt=(span>0)?(winTxt+hTxt):("Current cycle"+hTxt);return'<div class="hbm-trd-pop">'+hdr+rates+'<div class="hbm-trd-pop-rows"><div class="hbm-trd-pop-row"><span class="hbm-trd-pop-k">Current &rarr; Critical</span><span class="hbm-trd-pop-v">'+curTxt+" &rarr; "+cThr+"%</span></div>"+etaRow+'<div class="hbm-trd-pop-row"><span class="hbm-trd-pop-k">Cycle History</span><span class="hbm-trd-pop-v">'+escapeHtml(cycTxt)+"</span></div></div></div>";};
-window.renderHbmTrendCellHtml=function(r,unit,critThr,stableMaxWk){var st=String((r&&r.trendState)||"collecting"),dpd=Number((r&&r.drainPerDay)||0),dtc=(r&&r.daysToCritical!==undefined)?r.daysToCritical:null,cThr=Number(critThr||10),popAttr=' tabindex="0" data-help-width="368" data-hover-html="'+escapeHtml(window.buildHbmTrendPopupHtml(r,unit,cThr,stableMaxWk))+'"';if(st==="collecting"){return'<span class="hbm-trend-cell tr-collecting"'+popAttr+'><i class="fa-regular fa-clock" aria-hidden="true"></i><span>Collecting</span></span>';}if(st==="stable"||!(dpd>0)){return'<span class="hbm-trend-cell tr-stable"'+popAttr+'><i class="fa-regular fa-arrow-right" aria-hidden="true"></i><span>Stable</span></span>';}var rateTxt=window.formatHbmDrainValue(dpd,unit),etaShort=(r&&r.batteryPct!==null&&Number(r.batteryPct)<=cThr)?"":window.formatHbmEtaShort(dtc),cls=(st==="fast")?"tr-fast":"tr-draining";return'<span class="hbm-trend-cell '+cls+'"'+popAttr+'><i class="fa-regular fa-arrow-down" aria-hidden="true"></i><span>'+escapeHtml(rateTxt)+'</span>'+(etaShort?('<span class="hbm-trend-eta">&middot; '+escapeHtml(etaShort)+'</span>'):"")+"</span>";};
+window.formatHbmCriticalRemShort=function(r){var st=String((r&&r.trendState)||"collecting"),dpd=Number((r&&r.drainPerDay)||0),cur=(r&&r.batteryPct!==null&&r.batteryPct!==undefined)?Math.max(0,Number(r.batteryPct)):0,est=(r&&r.estLifetimeDays!==undefined&&r&&r.estLifetimeDays!==null)?Number(r.estLifetimeDays):0;if(st==="fast"||cur<=3)return"few days";var remD=(dpd>0.0001)?Math.min(30,Math.max(1,cur)/dpd):((est>0)?Math.min(45,est):7);if(remD<=7)return"few days";return window.formatHbmEtaShort(remD)||"few days";};
+window.buildHbmTrendPopupHtml=function(r,unit,critThr,stableMaxWk,collectMinDaysArg){var st=String((r&&r.trendState)||"collecting"),dpd=Number((r&&r.drainPerDay)||0),dtc=(r&&r.daysToCritical!==undefined)?r.daysToCritical:null,estDtc=(r&&r.estLifetimeDays!==undefined&&r.estLifetimeDays!==null)?r.estLifetimeDays:dtc,basisTxt=(r&&r.lifetimeBasis)?String(r.lifetimeBasis):"",span=Number((r&&r.trendSpanDays)||0),hCnt=Number((r&&r.historyCount)||0),cThr=Number(critThr||10),sMaxWk=Number(stableMaxWk||0.25),cMinD=Math.max(2,Number(collectMinDaysArg||3)),curPct=(r&&r.batteryPct!==null&&r.batteryPct!==undefined)?Number(r.batteryPct):null,u=String(unit||"week").toLowerCase(),nm=escapeHtml((r&&r.name)||"Battery Trend"),curTxt=(curPct!==null)?(Math.max(0,Math.min(100,curPct))+"%"):"&mdash;",hTxt=(hCnt>0)?(" ("+hCnt+(hCnt===1?" reading":" readings")+")"):"",bCls="is-collecting",bIco="fa-clock",bLbl="Collecting";if(st==="fast"){bCls="is-fast";bIco="fa-triangle-exclamation";bLbl="Fast Drain";}else if(st==="draining"&&dpd>0){bCls="is-draining";bIco="fa-arrow-down";bLbl="Draining";}else if(st==="stable"||!(dpd>0)&&st!=="collecting"){bCls="is-stable";bIco="fa-arrow-right";bLbl="Stable";}var hdr='<div class="hbm-trd-pop-hdr"><span class="hbm-trd-pop-title">'+nm+'</span><span class="hbm-trd-pop-badge '+bCls+'"><i class="fa-regular '+bIco+'" aria-hidden="true"></i><span>'+bLbl+"</span></span></div>";if(st==="collecting"){var recTxt=(span>0)?(span.toFixed(1)+" days"+hTxt):("0 days"+hTxt),replRow=(r&&r.isRecentlyReplaced&&r.replacedFromPct!==null&&r.replacedToPct!==null)?('<div class="hbm-trd-pop-row"><span class="hbm-trd-pop-k">Last Battery Swap</span><span class="hbm-trd-pop-v">'+Number(r.replacedFromPct)+"% &rarr; "+Number(r.replacedToPct)+"%"+(r.lastReplacedRel?(" ("+escapeHtml(r.lastReplacedRel)+")"):"")+"</span></div>"):"";return'<div class="hbm-trd-pop">'+hdr+'<div class="hbm-trd-pop-note">Collecting daily battery medians &mdash; at least <strong>'+cMinD+' distinct days</strong> in the current battery cycle are required to calculate an outlier-proof drain rate.</div><div class="hbm-trd-pop-rows"><div class="hbm-trd-pop-row"><span class="hbm-trd-pop-k">Current Battery</span><span class="hbm-trd-pop-v">'+curTxt+'</span></div>'+replRow+'<div class="hbm-trd-pop-row"><span class="hbm-trd-pop-k">Recorded Cycle Span</span><span class="hbm-trd-pop-v">'+escapeHtml(recTxt)+"</span></div></div></div>";}var winDays=Math.max(1,Math.round(span)),winTxt=winDays+(winDays===1?" day window":" days window");if(st==="stable"||!(dpd>0)){var stSpan=(span>0)?(winTxt+hTxt):("Active"+hTxt),stThrLbl=window.formatHbmThresholdInUnit(sMaxWk,u),stEtaRow="",stBasisRow="";if(curPct!==null&&curPct<=cThr){var sRem=window.formatHbmCriticalRemShort(r);stEtaRow='<div class="hbm-trd-pop-row"><span class="hbm-trd-pop-k">Critical ('+cThr+'%)</span><span class="hbm-trd-pop-v is-crit">At / below threshold</span></div><div class="hbm-trd-pop-row"><span class="hbm-trd-pop-k">Est. Remaining (0%)</span><span class="hbm-trd-pop-v is-crit">'+escapeHtml(sRem)+"</span></div>";}else if(estDtc!==null&&Number(estDtc)>0){var sdRound=Math.max(1,Math.round(Number(estDtc))),seShort=window.formatHbmEtaShort(estDtc),seDate=window.formatHbmEstDate(estDtc,sdRound>=90),sLead=seShort?(seShort+" (~"+sdRound+"d)"):("~"+sdRound+" days"),sEtaVal=sLead+(seDate?(" &middot; ~"+escapeHtml(seDate)):"");stEtaRow='<div class="hbm-trd-pop-row"><span class="hbm-trd-pop-k">Est. Lifetime ('+cThr+'%)</span><span class="hbm-trd-pop-v">'+sEtaVal+"</span></div>";}if(basisTxt){stBasisRow='<div class="hbm-trd-pop-row"><span class="hbm-trd-pop-k">Estimate Basis</span><span class="hbm-trd-pop-v">'+escapeHtml(basisTxt)+"</span></div>";}var curRowHtml=(curPct!==null&&curPct>cThr)?('<div class="hbm-trd-pop-row"><span class="hbm-trd-pop-k">Current &rarr; Critical</span><span class="hbm-trd-pop-v">'+curTxt+" &rarr; "+cThr+"%</span></div>"):('<div class="hbm-trd-pop-row"><span class="hbm-trd-pop-k">Current Battery</span><span class="hbm-trd-pop-v">'+curTxt+"</span></div>");return'<div class="hbm-trd-pop">'+hdr+'<div class="hbm-trd-pop-note">Flat or negligible discharge (<code>&lt; '+escapeHtml(stThrLbl)+'</code> drop across daily median readings).</div><div class="hbm-trd-pop-rows">'+curRowHtml+stEtaRow+stBasisRow+'<div class="hbm-trd-pop-row"><span class="hbm-trd-pop-k">Cycle History</span><span class="hbm-trd-pop-v">'+escapeHtml(stSpan)+"</span></div></div></div>";}var rates='<div class="hbm-trd-pop-rates"><div class="hbm-trd-pop-rate-box'+(u==="day"?" is-active":"")+'"><span class="hbm-trd-pop-rate-lbl">Per Day</span><span class="hbm-trd-pop-rate-val">'+escapeHtml(window.formatHbmDrainValue(dpd,"day"))+'</span></div><div class="hbm-trd-pop-rate-box'+(u==="week"?" is-active":"")+'"><span class="hbm-trd-pop-rate-lbl">Per Week</span><span class="hbm-trd-pop-rate-val">'+escapeHtml(window.formatHbmDrainValue(dpd,"week"))+'</span></div><div class="hbm-trd-pop-rate-box'+(u==="month"?" is-active":"")+'"><span class="hbm-trd-pop-rate-lbl">Per Month</span><span class="hbm-trd-pop-rate-val">'+escapeHtml(window.formatHbmDrainValue(dpd,"month"))+"</span></div></div>",etaRow="";if(curPct!==null&&curPct<=cThr){var cRem=window.formatHbmCriticalRemShort(r);etaRow='<div class="hbm-trd-pop-row"><span class="hbm-trd-pop-k">Critical ('+cThr+'%)</span><span class="hbm-trd-pop-v is-crit">At / below threshold</span></div><div class="hbm-trd-pop-row"><span class="hbm-trd-pop-k">Est. Remaining (0%)</span><span class="hbm-trd-pop-v is-crit">'+escapeHtml(cRem)+"</span></div>";}else if(dtc!==null&&Number(dtc)>0){var dRound=Math.max(1,Math.round(Number(dtc))),dWord=dRound+(dRound===1?" day":" days"),eShort=window.formatHbmEtaShort(dtc),eDate=window.formatHbmEstDate(dtc,false),etaLead=(dRound<14)?("~"+dWord):(eShort?(eShort+" ("+dWord+")"):dWord),etaVal=etaLead+(eDate?(" &middot; ~"+escapeHtml(eDate)):"");etaRow='<div class="hbm-trd-pop-row"><span class="hbm-trd-pop-k">Est. to Critical ('+cThr+'%)</span><span class="hbm-trd-pop-v'+(st==="fast"?" is-crit":"")+'">'+etaVal+"</span></div>";}var cycTxt=(span>0)?(winTxt+hTxt):("Current cycle"+hTxt);return'<div class="hbm-trd-pop">'+hdr+rates+'<div class="hbm-trd-pop-rows"><div class="hbm-trd-pop-row"><span class="hbm-trd-pop-k">Current &rarr; Critical</span><span class="hbm-trd-pop-v">'+curTxt+" &rarr; "+cThr+"%</span></div>"+etaRow+'<div class="hbm-trd-pop-row"><span class="hbm-trd-pop-k">Cycle History</span><span class="hbm-trd-pop-v">'+escapeHtml(cycTxt)+"</span></div></div></div>";};
+window.renderHbmTrendCellHtml=function(r,unit,critThr,stableMaxWk,collectMinDaysArg){var st=String((r&&r.trendState)||"collecting"),dpd=Number((r&&r.drainPerDay)||0),dtc=(r&&r.daysToCritical!==undefined)?r.daysToCritical:null,estDtc=(r&&r.estLifetimeDays!==undefined&&r.estLifetimeDays!==null)?r.estLifetimeDays:dtc,cThr=Number(critThr||10),atCrit=(r&&r.batteryPct!==null&&r.batteryPct!==undefined&&Number(r.batteryPct)<=cThr),popAttr=' tabindex="0" data-help-width="380" data-hover-html="'+escapeHtml(window.buildHbmTrendPopupHtml(r,unit,cThr,stableMaxWk,collectMinDaysArg))+'"';if(st==="collecting"){return'<span class="hbm-trend-cell tr-collecting"'+popAttr+'><span class="hbm-pill-left"><i class="fa-regular fa-clock" aria-hidden="true"></i><span>Collecting</span></span></span>';}if(st==="stable"||!(dpd>0)){var stEta=atCrit?window.formatHbmCriticalRemShort(r):window.formatHbmEtaShort(estDtc);return'<span class="hbm-trend-cell tr-stable"'+popAttr+'><span class="hbm-pill-left"><i class="fa-regular fa-arrow-right" aria-hidden="true"></i><span>Stable</span></span>'+(stEta?('<span class="hbm-trend-eta">'+escapeHtml(stEta)+"</span>"):"")+"</span>";}var rateTxt=window.formatHbmDrainValue(dpd,unit),etaShort=atCrit?window.formatHbmCriticalRemShort(r):window.formatHbmEtaShort(dtc),isFast=(st==="fast"),cls=isFast?"tr-fast":"tr-draining",ico=isFast?"fa-triangle-exclamation":"fa-arrow-down";return'<span class="hbm-trend-cell '+cls+'"'+popAttr+'><span class="hbm-pill-left"><i class="fa-regular '+ico+'" aria-hidden="true"></i><span>'+escapeHtml(rateTxt)+'</span></span>'+(etaShort?('<span class="hbm-trend-eta">'+escapeHtml(etaShort)+"</span>"):"")+"</span>";};
 window.mountHbmComboHeaderFilter=function(hostEl,cfg){if(!hostEl)return null;ensurePvOutsideListeners();document.querySelectorAll(".p-dropdown-panel").forEach(function(p){if(p._pvOwnerSelect&&!document.body.contains(p._pvOwnerSelect)&&p.parentNode)p.parentNode.removeChild(p);});hostEl.innerHTML="";var dd=mkEl("div","p-dropdown p-component p-inputwrapper p-inputwrapper-filled border-round-3xl rc-pv-dropdown-bulk"),labelSpan=mkEl("span","p-dropdown-label p-inputtext"),triggerDiv=mkEl("div","p-dropdown-trigger"),panel=mkEl("div","p-dropdown-panel p-component hbm-combo-panel"),hdrDiv=mkEl("div","hbm-combo-panel-hdr"),itemsWrapper=mkEl("div","p-dropdown-items-wrapper"),ul=mkEl("ul","p-dropdown-items");if(cfg.dropdownId)dd.id=cfg.dropdownId;dd.style.position="relative";labelSpan.setAttribute("tabindex","0");labelSpan.setAttribute("role","combobox");labelSpan.setAttribute("aria-haspopup","listbox");labelSpan.setAttribute("aria-expanded","false");if(cfg.ariaLabel)labelSpan.setAttribute("aria-label",cfg.ariaLabel);triggerDiv.innerHTML=window._rcPvChevronSvg;dd.appendChild(labelSpan);dd.appendChild(triggerDiv);panel.style.cssText="display:none;position:fixed;z-index:100025";panel._pvOwnerSelect=dd;itemsWrapper.style.cssText="max-height:260px;overflow-y:auto";ul.setAttribute("role","listbox");var exprIn=null,exprClr=null;if(cfg.kind==="battery"){hdrDiv.innerHTML='<div class="hbm-combo-in-wrap"><i class="fa-regular fa-battery-three-quarters hbm-hdr-in-ico" aria-hidden="true"></i><input type="text" id="'+escapeHtml(cfg.exprInputId||"")+'" class="p-inputtext p-component hbm-hdr-in" placeholder="% e.g. <=25, 30-60" title="Filter Battery %: <=25, <15, >=80, 30-60, or exact %" aria-label="Filter by battery percentage"><button type="button" id="'+escapeHtml(cfg.exprClearId||"")+'" class="hbm-hdr-clear-btn" title="Clear % filter" aria-label="Clear percentage filter"><i class="fa-regular fa-xmark"></i></button></div>';exprIn=hdrDiv.querySelector("input");exprClr=hdrDiv.querySelector("button");if(exprIn){exprIn.addEventListener("input",function(){if(cfg.onExprChange)cfg.onExprChange(exprIn.value||"");syncUi(true);});exprIn.addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();e.stopPropagation();closePanel();}});if(exprClr){exprClr.addEventListener("click",function(e){e.preventDefault();e.stopPropagation();exprIn.value="";if(cfg.onExprChange)cfg.onExprChange("");syncUi(true);exprIn.focus();});}}}panel.appendChild(hdrDiv);itemsWrapper.appendChild(ul);panel.appendChild(itemsWrapper);document.body.appendChild(panel);hostEl.appendChild(dd);dd._pvPanel=panel;function renderPillLabel(ico,icls,txt){var clsOk=(icls&&/^[a-z0-9 _-]+$/i.test(icls))?(" "+icls):"";labelSpan.innerHTML='<span class="rc-pv-opt-inner"><i class="fa-regular '+ico+clsOk+' rc-pv-opt-ico" aria-hidden="true"></i><span class="rc-pv-opt-txt">'+escapeHtml(txt)+"</span></span>";}function rebuildItems(){ul.innerHTML="";var curVal=String(cfg.getValue()||cfg.defaultValue||"");(cfg.options||[]).forEach(function(opt){var isSel=(String(opt.value)===curVal),li=mkEl("li","p-dropdown-item"+(isSel?" p-highlight":"")),clsOk=opt.iconCls?(" "+opt.iconCls):"";li.setAttribute("role","option");li.setAttribute("aria-selected",isSel?"true":"false");li.innerHTML='<span class="rc-pv-opt-inner"><i class="fa-regular '+opt.icon+clsOk+' rc-pv-opt-ico" aria-hidden="true"></i><span class="rc-pv-opt-txt">'+escapeHtml(opt.label)+"</span></span>";li.addEventListener("mousedown",function(e){e.preventDefault();});li.addEventListener("click",function(e){e.preventDefault();e.stopPropagation();if(cfg.onSelect)cfg.onSelect(opt.value);closePanel();syncUi(false);});ul.appendChild(li);});}function syncUi(skipInput){var curVal=String(cfg.getValue()||cfg.defaultValue||""),opts=cfg.options||[],found=opts[0]||{value:"",label:"All",shortLabel:"All",icon:"fa-filter",iconCls:"is-muted"};for(var i=0;i<opts.length;i++){if(String(opts[i].value)===curVal){found=opts[i];break;}}if(cfg.kind==="battery"){var ex=String((cfg.getExpr&&cfg.getExpr())||"").trim();if(exprIn&&!skipInput&&exprIn.value!==ex)exprIn.value=ex;if(exprIn)exprIn.classList.toggle("is-filled",ex!=="");if(exprClr)exprClr.style.display=(ex!=="")?"inline-flex":"none";var hasSt=(curVal!==String(cfg.defaultValue||"all")&&curVal!==""),hasEx=(ex!=="");dd.classList.toggle("is-filled",hasSt||hasEx);if(!hasSt&&!hasEx){renderPillLabel("fa-filter","is-muted","All");}else if(!hasSt&&hasEx){var exDisp=(ex.indexOf("%")>=0)?ex:(ex+"%");renderPillLabel("fa-battery-three-quarters","is-muted",exDisp);}else if(hasSt&&!hasEx){renderPillLabel(found.icon,found.iconCls,found.shortLabel||found.label);}else{renderPillLabel(found.icon,found.iconCls,(found.shortLabel||found.label)+" · "+ex);}}Array.prototype.forEach.call(ul.children,function(li,idx){var op=opts[idx];if(!op)return;var s=(String(op.value)===curVal);li.classList.toggle("p-highlight",s);li.setAttribute("aria-selected",s?"true":"false");});}function positionPanel(){var r=dd.getBoundingClientRect(),sb=window.innerHeight-r.bottom-12,sa=r.top-12,minW=Math.max(r.width,218);panel.style.minWidth=minW+"px";panel.style.left=Math.min(r.left,Math.max(8,window.innerWidth-minW-12))+"px";if(sb<220&&sa>sb){panel.style.top="auto";panel.style.bottom=(window.innerHeight-r.top+4)+"px";}else{panel.style.bottom="auto";panel.style.top=(r.bottom+4)+"px";}}function openPanel(){document.querySelectorAll(".p-dropdown.p-overlay-open").forEach(function(o){if(o!==dd&&o._pvClose)o._pvClose();});rebuildItems();syncUi(false);panel.style.display="block";dd.classList.add("p-focus","p-overlay-open","p-inputwrapper-focus");labelSpan.setAttribute("aria-expanded","true");positionPanel();}function closePanel(){panel.style.display="none";dd.classList.remove("p-focus","p-overlay-open","p-inputwrapper-focus");labelSpan.setAttribute("aria-expanded","false");}dd._pvClose=closePanel;dd._pvPosition=positionPanel;dd.addEventListener("click",function(e){e.preventDefault();e.stopPropagation();if(dd.classList.contains("p-overlay-open"))closePanel();else openPanel();});labelSpan.addEventListener("keydown",function(e){if(e.key==="Enter"||e.key===" "||e.key==="ArrowDown"){e.preventDefault();if(!dd.classList.contains("p-overlay-open"))openPanel();}});rebuildItems();syncUi(false);return{sync:function(){syncUi(false);},close:closePanel,el:dd};};
 window.buildHbmForecastDatasets=function(rows,datasetsById,effMinSec,nowSec,critThr,isDark){var histSpan=Math.max(86400,nowSec-effMinSec),maxFwdCap=Math.max(3*86400,Math.round(histSpan*0.75)),cThr=Number(critThr||10),candidates=[],bestFwd=0;rows.forEach(function(r){var id=String(r.id),baseDs=datasetsById[id];if(!baseDs||baseDs.hidden)return;var dpd=Number(r.drainPerDay||0),cur=(r.batteryPct!==null&&r.batteryPct!==undefined)?Number(r.batteryPct):null,isDraining=(r.trendState==="fast"||r.trendState==="draining")?(dpd>0.0001):(dpd>=0.035);if(isDraining&&cur!==null&&cur>cThr){var secToCrit=Math.round(((cur-cThr)/dpd)*86400);if(secToCrit>1800){var useFwd=Math.min(secToCrit,maxFwdCap);if(useFwd>bestFwd)bestFwd=useFwd;candidates.push({row:r,col:baseDs.borderColor,cur:cur,dpd:dpd,secToCrit:secToCrit});}}});if(candidates.length===0||bestFwd<=0)return{maxXSec:nowSec,forecasts:[]};var horizonSec=nowSec+Math.min(maxFwdCap,Math.round(bestFwd*1.04)),bgDot=isDark?"#1e1e24":"#ffffff",out=candidates.map(function(c){var endSec=Math.min(nowSec+c.secToCrit,horizonSec),dtDays=(endSec-nowSec)/86400.0,endPct=Math.max(cThr,Math.round((c.cur-(c.dpd*dtDays))*10)/10),etaDays=Math.max(1,Math.round(c.secToCrit/86400));return{devId:String(c.row.id),isForecast:true,etaDays:etaDays,critThr:cThr,label:c.row.name+" (Forecast)",shortName:c.row.name,data:[{x:nowSec,y:c.cur},{x:endSec,y:endPct}],borderColor:c.col,backgroundColor:"transparent",fill:false,borderWidth:2.0,borderDash:[6,4],stepped:false,cubicInterpolationMode:"default",tension:0,pointRadius:[0,3.4],pointHoverRadius:[0,5.5],pointBackgroundColor:bgDot,pointBorderColor:c.col,pointBorderWidth:2};});return{maxXSec:horizonSec,forecasts:out};};
 window.applyHbmChartFontDefaults=function(){if(typeof window.Chart==="function"&&window.Chart.defaults&&window.Chart.defaults.font){window.Chart.defaults.font.family="Roboto, Helvetica, Arial, sans-serif";window.Chart.defaults.font.size=12;}};
@@ -445,9 +471,9 @@ ${headBlock}
           <span class="block font-semibold text-base text-900 mb-2">Overview &amp; Quick Guide</span>
           <span class="block text-sm text-600 line-height-3 mb-2">Monitor battery percentages and silent/stale device activity across all battery-powered hub devices in one clean UI2 table.</span>
           <ol class="mt-2 pt-2 pl-4 mb-0 text-sm text-900 line-height-3 border-top-1 surface-border">
-            <li class="mb-1"><strong>Automatic Battery Discovery:</strong> All <code>capability.battery</code> devices on your hub are discovered and included automatically (including newly paired sensors). Click <strong>Configure</strong> (or the gear icon) to optionally exclude specific devices.</li>
-            <li class="mb-1"><strong>Thresholds &amp; Stale / Offline Detection:</strong> Devices are classified into <strong>OK</strong>, <strong>Low</strong> (default &le; 25%), <strong>Critical</strong> (default &le; 10%), and <strong>Stale / Offline</strong> (flagged immediately when a driver reports <code>healthStatus: offline</code>, or when no real physical/battery check-in occurs within the configured hours, default 24h).</li>
-            <li class="mb-1"><strong>In-Header Filtering, Drain Trend &amp; Battery History Graphs:</strong> Click any KPI card above, hover any <strong>Trend</strong> cell to inspect its outlier-proof drain breakdown (<code>%/day</code>, <code>%/week</code>, <code>%/month</code>, and estimated Critical date), filter or sort inside any column header (including auto-detected <strong>Type</strong> and <strong>Room</strong>), click any <strong>Device</strong> name or <strong>Graph</strong> sparkline/button to open its history curve + dashed Critical forecast line, or click <strong>Compare</strong> in the <strong>Graph</strong> column header.</li>
+            <li class="mb-1"><strong>Automatic Battery Discovery:</strong> All <code>capability.battery</code> devices on your hub are discovered and included automatically (including newly paired sensors). Click <strong>Configure</strong> (or the gear icon) to automatically exclude disabled Hubitat devices or manually exclude specific devices.</li>
+            <li class="mb-1"><strong>Customizable Status &amp; Trend Boundaries:</strong> Open <strong>Configure &rarr; Status and Trend Boundaries</strong> to customize <strong>OK / Low / Critical</strong> percentages, <strong>Stale / Offline</strong> hours, <strong>&middot; New</strong> replacement mark duration &amp; jump detection thresholds, <strong>Fast Drain / Draining / Stable</strong> discharge boundaries, and <strong>Collecting</strong> warm-up days. Open views auto-refresh once per minute.</li>
+            <li class="mb-1"><strong>In-Header Filtering, Drain Trend &amp; Battery History Graphs:</strong> Click any KPI card above, hover any <strong>Trend</strong> (or <strong>&middot; New</strong> Status) pill to inspect its outlier-proof drain breakdown and swap details, filter or sort inside any column header, click any <strong>Device</strong> name or <strong>Graph</strong> sparkline/button to open its history curve (with <strong>Latest year / Latest month / Latest week</strong> range selector, top-right <strong>Latest trend</strong>, battery-swap annotations, and dashed Critical forecast line), or click <strong>Compare</strong> in the <strong>Graph</strong> column header.</li>
             <li><strong>Configurable Summary &amp; Critical Alert Templates:</strong> Enable a <strong>Scheduled Summary</strong>, an <strong>Immediate Critical Alert</strong> (deduplicated until replaced), or both under <strong>Configure</strong>, each with its own customizable <strong>Title</strong> &amp; <strong>Main Section</strong>, status icons, <code>{variables}</code>, and live preview.</li>
           </ol>
         </span>
@@ -478,6 +504,7 @@ String renderTopKpiCards(Map snap) {
     int lowCritCnt = critCnt + lowCnt
     int staleHrs = (snap?.staleHours instanceof Number) ? ((Number) snap.staleHours).intValue() : 24
     int excludedCnt = (snap?.excludedCount instanceof Number) ? ((Number) snap.excludedCount).intValue() : 0
+    int disabledExclCnt = (snap?.disabledExcludedCount instanceof Number) ? ((Number) snap.disabledExcludedCount).intValue() : 0
 
     String lowCritBadgeCls = (critCnt > 0) ? "p-tag p-tag-danger" : ((lowCnt > 0) ? "p-tag p-tag-warning" : "reliability-healthy-icon")
     String lowCritIconCls = (critCnt > 0) ? "fa-battery-empty" : ((lowCnt > 0) ? "fa-battery-quarter" : "fa-circle-check")
@@ -494,7 +521,10 @@ String renderTopKpiCards(Map snap) {
     String freqLbl = (snap?.summaryFrequency == "every2days") ? "Every 2 days" : ((snap?.summaryFrequency == "weekly") ? "Weekly" : "Daily")
     String schedTxt = (snap?.scheduledSummaryOn == true) ? "Scheduled summary: ${freqLbl} ${escapeHtml((snap?.summaryHour ?: '08:00').toString())}" : "Scheduled summary: Off"
     String critAlertTxt = (snap?.immediateCriticalOn == true) ? "Immediate critical alert: On" : "Immediate critical alert: Off"
-    String exclSpan = (excludedCnt > 0) ? """<span aria-hidden="true">&middot;</span><span>${excludedCnt} excluded</span>""" : ""
+    String exclDetail = (disabledExclCnt > 0)
+        ? ((disabledExclCnt == excludedCnt) ? "${excludedCnt} excluded (disabled)" : "${excludedCnt} excluded (${disabledExclCnt} disabled)")
+        : "${excludedCnt} excluded"
+    String exclSpan = (excludedCnt > 0) ? """<span aria-hidden="true">&middot;</span><span>${exclDetail}</span>""" : ""
 
     return stripLibraryMarkers("""
 <div class="reliability-center w-full">
@@ -583,7 +613,7 @@ String renderMainPageBatteryTableCard(Map snap, Boolean inlinePoolSync) {
   <div class="hbm-static-card-header">
     <div class="hubitat-summary-left flex align-items-center">
       <span>Battery Devices</span>
-      <span class="rc-help-trigger" tabindex="0"><i class="fa-regular fa-circle-question text-base"></i><span class="rc-help-popup">Sorted alphabetically by <strong>Device</strong> (<code>A&ndash;Z, &aelig;, &oslash;, &aring;</code>) by default. Hover any <strong>Trend</strong> cell for a full drain-rate popup (configure the display unit between <code>%/day</code>, <code>%/week</code>, and <code>%/month</code> under <strong>Configure &rarr; Trend and Drain Rate</strong>), filter by auto-detected <strong>Type</strong> or <strong>Room</strong>, or click any <strong>Device</strong> / <strong>Graph</strong> to view its history curve and dashed Critical forecast trajectory.</span></span>
+      <span class="rc-help-trigger" tabindex="0"><i class="fa-regular fa-circle-question text-base"></i><span class="rc-help-popup">Sorted alphabetically by <strong>Device</strong> (<code>A&ndash;Z, &aelig;, &oslash;, &aring;</code>) by default and auto-refreshed every 60 seconds while open. Hover any <strong>Trend</strong> pill (or <strong>&middot; New</strong> Status pill during the first 3 days after a battery change) for full drain-rate, lifetime, and swap details, filter by <strong>Status</strong> (including <strong>Recently Replaced</strong>), <strong>Type</strong>, or <strong>Room</strong>, or click any <strong>Device</strong> / <strong>Graph</strong> to view its history curve, battery-swap annotations, and Critical forecast trajectory.</span></span>
     </div>
     <div class="hubitat-summary-right">
       <div id="hbmHeaderActions" class="flex flex-wrap align-items-center gap-2">
@@ -647,10 +677,12 @@ Map configPage(Map params = null) {
             }
         }
 
-        section("Thresholds and Stale Detection") {
+        section("Status and Trend Boundaries") {
+            paragraph """<div class="rc-cfg-subsec-marker" data-subsec="statusBounds" data-title="Status &amp; Replacement Boundaries" data-open="true" style="display:none;"></div><div class="text-sm text-600 line-height-3">Customize the percentage, stale-activity, and battery-replacement boundaries used to classify <strong>Status</strong> pills (<strong>OK</strong>, <strong>Low</strong>, <strong>Critical</strong>, <strong>Stale / Offline</strong>, and <strong>&middot; New</strong>).</div>"""
+
             input name: "lowThresholdPct",
                   type: "number",
-                  title: "Low Battery Threshold (% — 5 to 90)",
+                  title: "Low Battery Threshold (% — 5 to 90; OK is above this %; default 25)",
                   range: "5..90",
                   defaultValue: 25,
                   required: false,
@@ -658,7 +690,7 @@ Map configPage(Map params = null) {
 
             input name: "criticalThresholdPct",
                   type: "number",
-                  title: "Critical Battery Threshold (% — 1 to 50, must be below Low threshold)",
+                  title: "Critical Battery Threshold (% — 1 to 50, must be below Low threshold; default 10)",
                   range: "1..50",
                   defaultValue: 10,
                   required: false,
@@ -666,15 +698,39 @@ Map configPage(Map params = null) {
 
             input name: "staleHours",
                   type: "number",
-                  title: "Stale / Offline Activity Threshold (Hours without real device check-in — 1 to 720; drivers reporting offline are flagged immediately)",
+                  title: "Stale / Offline Activity Threshold (Hours without real device check-in — 1 to 720; drivers reporting offline are flagged immediately; default 24)",
                   range: "1..720",
                   defaultValue: 24,
                   required: false,
                   width: 12
-        }
 
-        section("Trend and Drain Rate") {
-            paragraph """<div class="text-sm text-600 line-height-3">Select the drain rate display unit (<code>%/day</code>, <code>%/week</code>, or <code>%/month</code>) shown in the <strong>Trend</strong> column, and configure the weekly discharge thresholds (<code>%/week</code>) used to classify devices into <strong>Fast Drain</strong>, <strong>Draining</strong>, and <strong>Stable</strong>. Equivalents in <code>%/day</code> and <code>%/month</code> update live below.</div>"""
+            input name: "replacementBadgeDays",
+                  type: "number",
+                  title: "Recently Replaced ('· New') Status Mark Duration (Days — 0 to 30; set 0 to disable '· New'; default 3)",
+                  range: "0..30",
+                  defaultValue: 3,
+                  required: false,
+                  width: 12
+
+            input name: "replacementJumpPct",
+                  type: "number",
+                  title: "Standard Battery Replacement Detection Jump (+% — 5 to 80; upward jump from any level; default 20)",
+                  range: "5..80",
+                  defaultValue: 20,
+                  required: false,
+                  width: 12
+
+            input name: "lowLevelReplacementJumpPct",
+                  type: "number",
+                  title: "Low-Voltage / NiMH Replacement Detection Jump (+% when starting <= 15% — 3 to 50; default 8)",
+                  range: "3..50",
+                  defaultValue: 8,
+                  required: false,
+                  width: 12
+
+            paragraph """<div id="rcStatusBoundariesPreview"></div>"""
+
+            paragraph """<div class="rc-cfg-subsec-marker" data-subsec="trendBounds" data-title="Trend &amp; Drain Rate Boundaries" data-open="true" style="display:none;"></div><div class="text-sm text-600 line-height-3">Select the drain rate display unit (<code>%/day</code>, <code>%/week</code>, or <code>%/month</code>) and configure the discharge and warm-up boundaries used to classify <strong>Trend</strong> pills into <strong>Fast Drain</strong>, <strong>Draining</strong>, <strong>Stable</strong>, and <strong>Collecting</strong>.</div>"""
 
             input name: "trendRateUnit",
                   type: "enum",
@@ -704,6 +760,14 @@ Map configPage(Map params = null) {
                   required: false,
                   width: 12
 
+            input name: "collectingMinDays",
+                  type: "number",
+                  title: "Collecting Minimum Warm-Up Days (Distinct days in current battery cycle before computing a trend — 2 to 14; default 3)",
+                  range: "2..14",
+                  defaultValue: 3,
+                  required: false,
+                  width: 12
+
             paragraph """<div id="rcTrendThresholdsPreview"></div>"""
         }
 
@@ -725,6 +789,17 @@ Map configPage(Map params = null) {
                       "stepped" : "Stepped (Exact Event Holds)"
                   ],
                   defaultValue: "smooth",
+                  required: false,
+                  width: 12
+
+            input name: "graphYScale",
+                  type: "enum",
+                  title: "Y-Axis Scaling (applies to history popups, Compare view, and generated URLs)",
+                  options: [
+                      "adjusted": "Adjusted Range (±10%, clamped 0–100% — Default)",
+                      "full"    : "Full Range (0–100%)"
+                  ],
+                  defaultValue: "adjusted",
                   required: false,
                   width: 12
         }
@@ -812,7 +887,15 @@ Map configPage(Map params = null) {
         }
 
         section("Excluded Battery Devices (Optional)") {
-            paragraph """<div class="text-sm text-600 mb-3 line-height-3">All battery-capable devices on your hub are monitored automatically by default. Toggle any device below to exclude it from the table and notifications.</div><div id="rcExcludedDevicePicker"></div>"""
+            paragraph """<div class="text-sm text-600 line-height-3">All battery-capable devices on your hub are monitored automatically by default. Automatically skip devices marked Disabled in Hubitat, or toggle specific devices below to exclude them from the table and notifications.</div>"""
+
+            input name: "excludeDisabledDevices",
+                  type: "bool",
+                  title: "Automatically exclude disabled Hubitat devices",
+                  defaultValue: true,
+                  width: 12
+
+            paragraph """<div id="rcExcludedDevicePicker"></div>"""
 
             input name: "excludedBatteryDevices",
                   type: "capability.battery",
@@ -871,15 +954,13 @@ String renderConfigPageBootstrapStyles() {
         try { nrn = (nd?.getRoomName() ?: "").toString().trim() } catch (Exception ignored) {}
         if (nid && nrn) roomsById.put(nid, nrn)
     }
-    if (!excludedIds.isEmpty()) {
-        for (def d : getAllPoolBatteryDevicesSorted()) {
-            String id = d?.id?.toString()?.trim()
-            if (!id || roomsById.containsKey(id)) continue
-            try {
-                String rn = (d?.getRoomName() ?: "").toString().trim()
-                if (rn) roomsById.put(id, rn)
-            } catch (Exception ignored) {}
-        }
+    for (def d : getAllPoolBatteryDevicesSorted()) {
+        String id = d?.id?.toString()?.trim()
+        if (!id || roomsById.containsKey(id)) continue
+        try {
+            String rn = (d?.getRoomName() ?: "").toString().trim()
+            if (rn) roomsById.put(id, rn)
+        } catch (Exception ignored) {}
     }
 
     Map<String, String> summaryVars = buildSummaryTemplateContext(snap)
@@ -894,7 +975,7 @@ String renderConfigPageBootstrapStyles() {
         (sampleRow && sampleRow.batteryPct != null) ? (sampleRow.batteryPct as Integer) : getCriticalThresholdPct(),
         [type: (sampleRow?.batteryType ?: "CR2032")],
         sampleRow ? (sampleRow.driver ?: "Generic Zigbee Sensor").toString() : "Generic Zigbee Sensor",
-        sampleRow ? (sampleRow.lastActivityRel ?: "10m ago").toString() : "10m ago"
+        sampleRow ? (sampleRow.lastActivityRel ?: "10 minutes ago").toString() : "10 minutes ago"
     )
 
     String bootJson = safeInlineJson([
@@ -903,20 +984,27 @@ String renderConfigPageBootstrapStyles() {
         accessToken       : (state.accessToken ?: "").toString(),
         editorKey         : (state.editorKey ?: "").toString(),
         showBatteryType   : FEATURE_SHOW_BATTERY_TYPE,
-        poolCatalog       : catalogMeta,
-        excludedIds       : excludedIds,
-        notifyIds         : notifyIds,
+        poolCatalog           : catalogMeta,
+        excludedIds           : excludedIds,
+        excludeDisabledDevices: isExcludeDisabledDevicesEnabled(),
+        disabledExcludedCount : ((snap?.disabledExcludedCount instanceof Number) ? ((Number) snap.disabledExcludedCount).intValue() : 0),
+        notifyIds             : notifyIds,
         notifyConfigured  : isNotifyDevicesConfigured(),
         roomsById         : roomsById,
-        lowThresholdPct   : getLowThresholdPct(),
-        criticalThresholdPct: getCriticalThresholdPct(),
-        staleHours        : getStaleThresholdHours(),
-        historyRetentionDays: getHistoryRetentionDays(),
-        graphSmoothing      : getGraphSmoothingSetting(),
-        trendRateUnit       : getTrendRateUnitSetting(),
-        fastDrainRatePerWeek: getFastDrainRatePerWeek(),
-        drainingRatePerWeek : getDrainingRatePerWeek(),
-        scheduledSummaryOn  : isScheduledSummaryEnabled(),
+        lowThresholdPct           : getLowThresholdPct(),
+        criticalThresholdPct      : getCriticalThresholdPct(),
+        staleHours                : getStaleThresholdHours(),
+        replacementBadgeDays      : getReplacementBadgeDays(),
+        replacementJumpPct        : getReplacementJumpPct(),
+        lowLevelReplacementJumpPct: getLowLevelReplacementJumpPct(),
+        historyRetentionDays      : getHistoryRetentionDays(),
+        graphSmoothing            : getGraphSmoothingSetting(),
+        graphYScale               : getGraphYScaleSetting(),
+        trendRateUnit             : getTrendRateUnitSetting(),
+        fastDrainRatePerWeek      : getFastDrainRatePerWeek(),
+        drainingRatePerWeek       : getDrainingRatePerWeek(),
+        collectingMinDays         : getCollectingMinDays(),
+        scheduledSummaryOn        : isScheduledSummaryEnabled(),
         summaryFrequency  : getSummaryFrequencySetting(),
         summaryHour       : getSummaryHourSetting(),
         immediateCriticalOn: isImmediateCriticalEnabled(),
@@ -1042,9 +1130,8 @@ ${headStyles}
 <div id="hbmCompareRoot" class="reliability-center w-full${isStandaloneFullscreen ? ' hbm-is-fullscreen' : ''}">
   <div class="rc-hub-topbar flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
     <div id="compareInlineLeftBar" class="hbm-cmp-fs-titlebar">
-      <button type="button" id="compareBackBtn" class="p-button p-component p-button-icon-only p-button-rounded p-button-text home-page-icon-button flex-shrink-0" title="Back to Hub Battery Monitor (Esc)" aria-label="Back to Hub Battery Monitor" data-pc-name="button" data-pc-section="root">
-        <span class="p-button-icon fa-regular fa-arrow-left" data-pc-section="icon"></span>
-        <span class="p-button-label" data-pc-section="label">&nbsp;</span>
+      <button type="button" id="compareBackBtn" class="rc-blue-back-btn flex-shrink-0" title="Back to Hub Battery Monitor (Esc)" aria-label="Back to Hub Battery Monitor">
+        <i class="fa-regular fa-arrow-left text-2xl"></i>
       </button>
       <span class="text-xl font-bold text-900">Battery History Comparison</span>
     </div>
@@ -1059,7 +1146,7 @@ ${headStyles}
           <ol class="mt-2 pt-2 pl-4 mb-0 text-sm text-900 line-height-3 border-top-1 surface-border">
             <li class="mb-1"><strong>Toggle Devices On &amp; Off:</strong> Flip any row&rsquo;s <strong>Compare</strong> toggle switch (or click a device name) in the table below to add or remove that device from the chart immediately.</li>
             <li class="mb-1"><strong>Master Toggle &amp; Low &amp; Critical:</strong> Use the master toggle switch in the <strong>Compare</strong> column header to enable or disable all currently visible devices at once, or click <strong>Low &amp; Critical</strong> next to <strong>Reset</strong> to focus on batteries needing replacement.</li>
-            <li class="mb-1"><strong>Sort &amp; Filter Any Column:</strong> Filter by <strong>Battery Status</strong> or <code>%</code> range, <strong>Trend</strong> drain state, <strong>Device</strong> search/driver, <strong>Type</strong>, <strong>Room</strong>, or <strong>Last Activity</strong>, and click any column title to sort.</li>
+            <li class="mb-1"><strong>Sort &amp; Filter Any Column:</strong> Filter by <strong>Status</strong> or <code>%</code> range, <strong>Trend</strong> drain state, <strong>Device</strong> search/driver, <strong>Type</strong>, <strong>Room</strong>, or <strong>Last Activity</strong>, and click any column title to sort.</li>
             <li><strong>Fullscreen &amp; Embed URLs:</strong> Click <strong>Fullscreen</strong> in the top bar for an expanded full-viewport chart, or expand <strong>Fullscreen and SVG Image URLs</strong> right below the chart.</li>
           </ol>
         </span>
@@ -1070,7 +1157,8 @@ ${headStyles}
   <section id="compareGraphCard" class="p-card p-component border-1 surface-border border-round-lg shadow-none mb-3" data-pc-name="card" data-pc-section="root">
     <div class="rc-accordion-body" style="padding-top:1.25rem;">
       <div class="hbm-graph-toolbar">
-        <div id="hbmCompareRangePills" class="hbm-range-pills"></div>
+        <div id="hbmCompareRangeWrap" class="hbm-graph-range-wrap"></div>
+        <div id="hbmCompareLatestTrend" class="hbm-graph-trend-wrap"></div>
       </div>
 
       <div id="hbmCompareStage" class="hbm-cmp-chart-stage">
@@ -1219,12 +1307,18 @@ Map parseBatteryGraphQuerySpec(Map snap, Map histPayload) {
         }
     }
     String rangeReq = (params?.range ?: "1y").toString().trim().toLowerCase()
+    if (rangeReq in ["year", "1yr"]) rangeReq = "1y"
+    else if (rangeReq in ["1m", "month"]) rangeReq = "30d"
+    else if (rangeReq in ["1w", "week"]) rangeReq = "7d"
     if (!(rangeReq in ["all", "1y", "90d", "30d", "7d"])) rangeReq = "1y"
 
     String defaultCurve = normalizeGraphSmoothingMode(snap?.graphSmoothing ?: getGraphSmoothingSetting(), "smooth")
     String curveReq = normalizeGraphSmoothingMode(params?.curve ?: params?.smoothing ?: defaultCurve, defaultCurve)
     if (params?.stepped?.toString() in ["1", "true"]) curveReq = "stepped"
     boolean isStepped = (curveReq == "stepped")
+
+    String defaultYScale = normalizeGraphYScaleMode(snap?.graphYScale ?: getGraphYScaleSetting(), "adjusted")
+    String yScaleReq = normalizeGraphYScaleMode(params?.yScale ?: params?.yscale ?: defaultYScale, defaultYScale)
 
     boolean showThresholds = (params?.thresholds == null) || !(params.thresholds.toString().trim().toLowerCase() in ["false", "0", "no"])
     boolean showTitle = (params?.title == null) || !(params.title.toString().trim().toLowerCase() in ["false", "0", "no"])
@@ -1236,6 +1330,7 @@ Map parseBatteryGraphQuerySpec(Map snap, Map histPayload) {
         deviceIds     : reqIds,
         rangeKey      : rangeReq,
         curve         : curveReq,
+        yScale        : yScaleReq,
         stepped       : isStepped,
         showThresholds: showThresholds,
         showTitle     : showTitle,
@@ -1305,7 +1400,10 @@ html,body{margin:0;padding:0;height:100%;background:var(--surface-ground,var(--b
   <div class="hbm-embed-card">
     <div id="hbmEmbedHeader" class="flex flex-wrap align-items-center justify-content-between gap-2">
       <div id="hbmEmbedTitle" class="flex flex-wrap align-items-center gap-2 min-w-0"></div>
-      <div id="hbmEmbedRangePills" class="hbm-range-pills"></div>
+    </div>
+    <div class="hbm-graph-toolbar">
+      <div id="hbmEmbedRangeWrap" class="hbm-graph-range-wrap"></div>
+      <div id="hbmEmbedLatestTrend" class="hbm-graph-trend-wrap"></div>
     </div>
     <div class="hbm-embed-stage">
       <canvas id="hbmEmbedCanvas"></canvas>
@@ -1414,6 +1512,45 @@ String buildSmoothOrSteppedSvgPath(List<List<Double>> coords, String curveMode) 
     return sb.toString()
 }
 
+Map computeBatterySvgYAxisBounds(double dataMin, double dataMax, boolean hasData, String yScaleMode) {
+    if (!hasData || dataMin > dataMax || yScaleMode != "adjusted") {
+        return [min: 0, max: 100, stepSize: 20]
+    }
+    double padMin = Math.max(0.0d, dataMin - 10.0d)
+    double padMax = Math.min(100.0d, dataMax + 10.0d)
+    if ((padMax - padMin) < 20.0d) {
+        if (padMax >= 100.0d) padMin = 80.0d
+        else if (padMin <= 0.0d) padMax = 20.0d
+        else {
+            double mid = (padMin + padMax) * 0.5d
+            padMin = Math.max(0.0d, mid - 10.0d)
+            padMax = Math.min(100.0d, padMin + 20.0d)
+        }
+    }
+    double rawSpan = padMax - padMin
+    int step = (rawSpan <= 35.0d) ? 5 : ((rawSpan <= 70.0d) ? 10 : 20)
+    int yMin = Math.max(0, (int) (Math.floor(padMin / (double) step) * step))
+    int yMax = Math.min(100, (int) (Math.ceil(padMax / (double) step) * step))
+    int snapSpan = yMax - yMin
+    if (step == 5 && snapSpan > 40) {
+        step = 10
+        yMin = Math.max(0, (int) (Math.floor(padMin / (double) step) * step))
+        yMax = Math.min(100, (int) (Math.ceil(padMax / (double) step) * step))
+        snapSpan = yMax - yMin
+    }
+    if (step == 10 && snapSpan > 80) {
+        step = 20
+        yMin = 0
+        yMax = 100
+    }
+    if (yMax <= yMin) {
+        yMin = 0
+        yMax = 100
+        step = 20
+    }
+    return [min: yMin, max: yMax, stepSize: step]
+}
+
 def handleRenderParameterizedSvg() {
     if (!isConstantTimeTokenValid(extractProvidedOAuthToken())) {
         warnLog("Rejected unauthorized request to /svg")
@@ -1501,31 +1638,52 @@ def handleRenderParameterizedSvg() {
             ? "${targetRows[0].name}"
             : "Battery History Comparison"
         svg.append("""<text x="${padL}" y="30" font-size="15" font-weight="700" fill="${textCol}">${escapeHtml(titleTxt)}</text>""")
+
+        String svgTrendTxt = ""
+        String svgTrendCol = subCol
+        if (targetRows.size() == 1) {
+            Map r0 = targetRows[0]
+            String st0 = (r0.trendState ?: "collecting").toString()
+            double dpd0 = (r0.drainPerDay instanceof Number) ? ((Number) r0.drainPerDay).doubleValue() : 0.0d
+            double wk0 = dpd0 * 7.0d
+            String wkFmt0 = (wk0 <= 0.005d) ? "0.0% / week" : ("-" + ((wk0 >= 10.0d) ? String.valueOf(Math.round(wk0)) : String.format(Locale.US, (wk0 >= 0.1d ? "%.1f" : "%.2f"), wk0)) + "% / week")
+            if (st0 == "collecting") {
+                svgTrendTxt = "Latest trend: Collecting"
+                svgTrendCol = subCol
+            } else if (st0 == "fast") {
+                svgTrendTxt = "Latest trend: ${wkFmt0}"
+                svgTrendCol = isDark ? "#f87171" : "#b91c1c"
+            } else if (st0 == "draining" && dpd0 > 0.0d) {
+                svgTrendTxt = "Latest trend: ${wkFmt0}"
+                svgTrendCol = isDark ? "#fde047" : "#92400e"
+            } else {
+                svgTrendTxt = "Latest trend: ${wkFmt0} (Stable)"
+                svgTrendCol = isDark ? "#4ade80" : "#15803d"
+            }
+        } else if (targetRows.size() > 1) {
+            List<Map> evalList = targetRows.findAll { Map rx -> (rx.trendState ?: "collecting").toString() != "collecting" }
+            if (evalList.isEmpty()) {
+                svgTrendTxt = "Latest trend: Collecting"
+            } else {
+                double avgDpd = (evalList.collect { Map rx -> (rx.drainPerDay instanceof Number) ? Math.max(0.0d, ((Number) rx.drainPerDay).doubleValue()) : 0.0d }.sum() as double) / (double) evalList.size()
+                double avgWk = avgDpd * 7.0d
+                String avgFmt = (avgWk <= 0.005d) ? "0.0% / week" : ("-" + ((avgWk >= 10.0d) ? String.valueOf(Math.round(avgWk)) : String.format(Locale.US, (avgWk >= 0.1d ? "%.1f" : "%.2f"), avgWk)) + "% / week")
+                svgTrendTxt = "Latest trend: Avg ${avgFmt}"
+                double fastW = (snap.fastDrainRatePerWeek instanceof Number) ? ((Number) snap.fastDrainRatePerWeek).doubleValue() : 2.0d
+                double drainW = (snap.drainingRatePerWeek instanceof Number) ? ((Number) snap.drainingRatePerWeek).doubleValue() : 0.25d
+                svgTrendCol = (avgWk >= fastW) ? (isDark ? "#f87171" : "#b91c1c") : ((avgWk >= drainW) ? (isDark ? "#fde047" : "#92400e") : (isDark ? "#4ade80" : "#15803d"))
+            }
+        }
+        if (svgTrendTxt) {
+            svg.append("""<text x="${w - padR}" y="30" text-anchor="end" font-size="12.25" font-weight="600" fill="${svgTrendCol}">${escapeHtml(svgTrendTxt)}</text>""")
+        }
     }
 
-    [0, 20, 40, 60, 80, 100].each { int yv ->
-        double py = padT + ((1.0d - (yv / 100.0d)) * plotH)
-        String pyStr = String.format(Locale.US, "%.1f", py)
-        svg.append("""<line x1="${padL}" y1="${pyStr}" x2="${w - padR}" y2="${pyStr}" stroke="${gridCol}" stroke-width="1"/>""")
-        svg.append("""<text x="${padL - 8}" y="${String.format(Locale.US, '%.1f', py + 4.0d)}" text-anchor="end" font-size="11" fill="${subCol}">${yv}%</text>""")
-    }
-
-    if (spec.showThresholds == true) {
-        double yLow = padT + ((1.0d - (lowThr / 100.0d)) * plotH)
-        double yCrit = padT + ((1.0d - (critThr / 100.0d)) * plotH)
-        svg.append("""<line x1="${padL}" y1="${String.format(Locale.US, '%.1f', yLow)}" x2="${w - padR}" y2="${String.format(Locale.US, '%.1f', yLow)}" stroke="#d97706" stroke-dasharray="5,4" stroke-width="1.3"/>""")
-        svg.append("""<text x="${padL + 6}" y="${String.format(Locale.US, '%.1f', Math.max((double) padT + 11.0d, yLow - 4.0d))}" font-size="10.5" font-weight="600" fill="#d97706">Low ${lowThr}%</text>""")
-        svg.append("""<line x1="${padL}" y1="${String.format(Locale.US, '%.1f', yCrit)}" x2="${w - padR}" y2="${String.format(Locale.US, '%.1f', yCrit)}" stroke="#dc2626" stroke-dasharray="5,4" stroke-width="1.3"/>""")
-        svg.append("""<text x="${padL + 6}" y="${String.format(Locale.US, '%.1f', Math.max((double) padT + 11.0d, yCrit - 4.0d))}" font-size="10.5" font-weight="600" fill="#dc2626">Critical ${critThr}%</text>""")
-    }
-
-    if (maxAxisSec > nowSec) {
-        double nowPx = padL + (((double) (nowSec - effectiveMinSec) / (double) spanSec) * plotW)
-        String nowPxStr = String.format(Locale.US, "%.1f", nowPx)
-        svg.append("""<line x1="${nowPxStr}" y1="${padT}" x2="${nowPxStr}" y2="${padT + plotH}" stroke="${subCol}" stroke-opacity="0.45" stroke-dasharray="3,3" stroke-width="1"/>""")
-        svg.append("""<text x="${String.format(Locale.US, '%.1f', nowPx - 4.0d)}" y="${padT + 11}" text-anchor="end" font-size="10" fill="${subCol}">Now</text>""")
-    }
-
+    String cMode = (spec.curve ?: "smooth").toString()
+    List<Map> preparedSeries = []
+    double svgDataMin = 101.0d
+    double svgDataMax = -1.0d
+    boolean svgHasData = false
     targetRows.eachWithIndex { Map r, int idx ->
         String col = (targetRows.size() == 1)
             ? (r.isCritical ? "#dc2626" : (r.isLow ? "#d97706" : "#007bff"))
@@ -1553,32 +1711,111 @@ def handleRenderParameterizedSvg() {
             }
         }
         if (!winPts.isEmpty()) {
-            String cMode = (spec.curve ?: "smooth").toString()
             List<List<Double>> smoothedPts = smoothBatterySvgWindowPoints(winPts, cMode)
-            List<List<Double>> pxCoords = smoothedPts.collect { List<Double> pt ->
-                double px = padL + (((pt[0] - (double) effectiveMinSec) / (double) spanSec) * plotW)
-                double py = padT + ((1.0d - (pt[1] / 100.0d)) * plotH)
-                return [px, py]
+            for (List<Double> pt : smoothedPts) {
+                double pv = Math.max(0.0d, Math.min(100.0d, pt[1]))
+                if (pv < svgDataMin) svgDataMin = pv
+                if (pv > svgDataMax) svgDataMax = pv
+                svgHasData = true
             }
-            String pathD = buildSmoothOrSteppedSvgPath(pxCoords, cMode)
-            if (targetRows.size() == 1 && pxCoords.size() >= 2) {
-                String fillD = "${pathD} L ${String.format(Locale.US, '%.1f', pxCoords[pxCoords.size() - 1][0])},${String.format(Locale.US, '%.1f', padT + plotH)} L ${String.format(Locale.US, '%.1f', pxCoords[0][0])},${String.format(Locale.US, '%.1f', padT + plotH)} Z"
-                svg.append("""<path d="${fillD}" fill="${col}" fill-opacity="0.11"/>""")
-            }
-            svg.append("""<path d="${pathD}" fill="none" stroke="${col}" stroke-width="${targetRows.size() == 1 ? '2.4' : '2.0'}" stroke-linecap="round" stroke-linejoin="round"/>""")
             double dpd = (r.drainPerDay instanceof Number) ? ((Number) r.drainPerDay).doubleValue() : 0.0d
+            Double endFPctObj = null
+            Long endFSecObj = null
             if (maxAxisSec > nowSec && dpd >= 0.035d && r.batteryPct instanceof Number && ((Number) r.batteryPct).intValue() > critThr) {
                 double curP = ((Number) r.batteryPct).doubleValue()
                 long secToCrit = (long) Math.round(((curP - (double) critThr) / dpd) * 86400.0d)
                 long endFSec = Math.min(nowSec + secToCrit, maxAxisSec)
                 double endFPct = Math.max((double) critThr, curP - (dpd * ((double) (endFSec - nowSec) / 86400.0d)))
-                double fx1 = padL + (((double) (nowSec - effectiveMinSec) / (double) spanSec) * plotW)
-                double fy1 = padT + ((1.0d - (curP / 100.0d)) * plotH)
-                double fx2 = padL + (((double) (endFSec - effectiveMinSec) / (double) spanSec) * plotW)
-                double fy2 = padT + ((1.0d - (endFPct / 100.0d)) * plotH)
-                svg.append(String.format(Locale.US, '<line x1="%.1f" y1="%.1f" x2="%.1f" y2="%.1f" stroke="%s" stroke-width="2.0" stroke-dasharray="6,4" stroke-linecap="round"/>', fx1, fy1, fx2, fy2, col))
-                svg.append(String.format(Locale.US, '<circle cx="%.1f" cy="%.1f" r="3.3" fill="%s" stroke="%s" stroke-width="2"/>', fx2, fy2, bgCol, col))
+                endFSecObj = endFSec
+                endFPctObj = endFPct
+                if (endFPct < svgDataMin) svgDataMin = endFPct
+                if (endFPct > svgDataMax) svgDataMax = endFPct
             }
+            preparedSeries.add([row: r, col: col, smoothedPts: smoothedPts, endFSec: endFSecObj, endFPct: endFPctObj])
+        }
+    }
+
+    Map yBounds = computeBatterySvgYAxisBounds(svgDataMin, svgDataMax, svgHasData, (spec.yScale ?: "adjusted").toString())
+    int yAxisMin = (yBounds.min as Integer)
+    int yAxisMax = (yBounds.max as Integer)
+    int yAxisStep = (yBounds.stepSize as Integer)
+    double yAxisSpan = (double) Math.max(1, yAxisMax - yAxisMin)
+    Closure<Double> svgYOf = { double pctVal ->
+        double clamped = Math.max((double) yAxisMin, Math.min((double) yAxisMax, pctVal))
+        return (double) (padT + ((1.0d - ((clamped - (double) yAxisMin) / yAxisSpan)) * plotH))
+    }
+
+    for (int yv = yAxisMin; yv <= yAxisMax; yv += yAxisStep) {
+        double py = svgYOf((double) yv)
+        String pyStr = String.format(Locale.US, "%.1f", py)
+        svg.append("""<line x1="${padL}" y1="${pyStr}" x2="${w - padR}" y2="${pyStr}" stroke="${gridCol}" stroke-width="1"/>""")
+        svg.append("""<text x="${padL - 8}" y="${String.format(Locale.US, '%.1f', py + 4.0d)}" text-anchor="end" font-size="11" fill="${subCol}">${yv}%</text>""")
+    }
+
+    if (spec.showThresholds == true) {
+        if (lowThr >= yAxisMin && lowThr <= yAxisMax) {
+            double yLow = svgYOf((double) lowThr)
+            svg.append("""<line x1="${padL}" y1="${String.format(Locale.US, '%.1f', yLow)}" x2="${w - padR}" y2="${String.format(Locale.US, '%.1f', yLow)}" stroke="#d97706" stroke-dasharray="5,4" stroke-width="1.3"/>""")
+            svg.append("""<text x="${padL + 6}" y="${String.format(Locale.US, '%.1f', Math.max((double) padT + 11.0d, yLow - 4.0d))}" font-size="10.5" font-weight="600" fill="#d97706">Low ${lowThr}%</text>""")
+        }
+        if (critThr >= yAxisMin && critThr <= yAxisMax) {
+            double yCrit = svgYOf((double) critThr)
+            svg.append("""<line x1="${padL}" y1="${String.format(Locale.US, '%.1f', yCrit)}" x2="${w - padR}" y2="${String.format(Locale.US, '%.1f', yCrit)}" stroke="#dc2626" stroke-dasharray="5,4" stroke-width="1.3"/>""")
+            svg.append("""<text x="${padL + 6}" y="${String.format(Locale.US, '%.1f', Math.max((double) padT + 11.0d, yCrit - 4.0d))}" font-size="10.5" font-weight="600" fill="#dc2626">Critical ${critThr}%</text>""")
+        }
+    }
+
+    if (maxAxisSec > nowSec) {
+        double nowPx = padL + (((double) (nowSec - effectiveMinSec) / (double) spanSec) * plotW)
+        String nowPxStr = String.format(Locale.US, "%.1f", nowPx)
+        svg.append("""<line x1="${nowPxStr}" y1="${padT}" x2="${nowPxStr}" y2="${padT + plotH}" stroke="${subCol}" stroke-opacity="0.45" stroke-dasharray="3,3" stroke-width="1"/>""")
+        svg.append("""<text x="${String.format(Locale.US, '%.1f', nowPx - 4.0d)}" y="${padT + 11}" text-anchor="end" font-size="10" fill="${subCol}">Now</text>""")
+    }
+
+    if (targetRows.size() == 1) {
+        Map rSingle = targetRows[0]
+        List singleSwaps = (rSingle.swapEvents instanceof List) ? (List) rSingle.swapEvents : []
+        String swapCol = isDark ? "#4ade80" : "#16a34a"
+        for (def swObj : singleSwaps) {
+            if (!(swObj instanceof List) || ((List) swObj).size() < 3) continue
+            long swEp = (((List) swObj)[0] as Number).longValue()
+            long swFrom = (((List) swObj)[1] as Number).longValue()
+            long swTo = (((List) swObj)[2] as Number).longValue()
+            if (swEp < effectiveMinSec || swEp > nowSec + 120L) continue
+            double swPx = padL + (((double) (swEp - effectiveMinSec) / (double) spanSec) * plotW)
+            String swPxStr = String.format(Locale.US, "%.1f", swPx)
+            String anchor = (swPx > (w - padR - 135)) ? "end" : "start"
+            double lblX = (anchor == "end") ? (swPx - 5.0d) : (swPx + 5.0d)
+            svg.append("""<line x1="${swPxStr}" y1="${padT}" x2="${swPxStr}" y2="${padT + plotH}" stroke="${swapCol}" stroke-dasharray="4,3" stroke-width="1.35"/>""")
+            svg.append("""<text x="${String.format(Locale.US, '%.1f', lblX)}" y="${padT + 12}" text-anchor="${anchor}" font-size="10.5" font-weight="600" fill="${swapCol}">${escapeHtml("Replaced ${swFrom}%→${swTo}%")}</text>""")
+        }
+    }
+
+    preparedSeries.each { Map ps ->
+        Map r = (Map) ps.row
+        String col = (String) ps.col
+        List<List<Double>> smoothedPts = (List<List<Double>>) ps.smoothedPts
+        List<List<Double>> pxCoords = smoothedPts.collect { List<Double> pt ->
+            double px = padL + (((pt[0] - (double) effectiveMinSec) / (double) spanSec) * plotW)
+            double py = svgYOf(pt[1])
+            return [px, py]
+        }
+        String pathD = buildSmoothOrSteppedSvgPath(pxCoords, cMode)
+        if (targetRows.size() == 1 && pxCoords.size() >= 2) {
+            String fillD = "${pathD} L ${String.format(Locale.US, '%.1f', pxCoords[pxCoords.size() - 1][0])},${String.format(Locale.US, '%.1f', padT + plotH)} L ${String.format(Locale.US, '%.1f', pxCoords[0][0])},${String.format(Locale.US, '%.1f', padT + plotH)} Z"
+            svg.append("""<path d="${fillD}" fill="${col}" fill-opacity="0.11"/>""")
+        }
+        svg.append("""<path d="${pathD}" fill="none" stroke="${col}" stroke-width="${targetRows.size() == 1 ? '2.4' : '2.0'}" stroke-linecap="round" stroke-linejoin="round"/>""")
+        if (ps.endFSec != null && ps.endFPct != null && r.batteryPct instanceof Number) {
+            double curP = ((Number) r.batteryPct).doubleValue()
+            long endFSec = (ps.endFSec as Long)
+            double endFPct = (ps.endFPct as Double)
+            double fx1 = padL + (((double) (nowSec - effectiveMinSec) / (double) spanSec) * plotW)
+            double fy1 = svgYOf(curP)
+            double fx2 = padL + (((double) (endFSec - effectiveMinSec) / (double) spanSec) * plotW)
+            double fy2 = svgYOf(endFPct)
+            svg.append(String.format(Locale.US, '<line x1="%.1f" y1="%.1f" x2="%.1f" y2="%.1f" stroke="%s" stroke-width="2.0" stroke-dasharray="6,4" stroke-linecap="round"/>', fx1, fy1, fx2, fy2, col))
+            svg.append(String.format(Locale.US, '<circle cx="%.1f" cy="%.1f" r="3.3" fill="%s" stroke="%s" stroke-width="2"/>', fx2, fy2, bgCol, col))
         }
     }
 
@@ -1613,6 +1850,10 @@ def handleRenderParameterizedSvg() {
     svg.append("</svg>")
     String svgMarkup = svg.toString()
 
+    Map<String, String> noCacheHeaders = [
+        "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0",
+        "Pragma"       : "no-cache"
+    ]
     String acceptHdr = ""
     try {
         def foundAcc = request?.headers?.find { k, v -> k?.toString()?.equalsIgnoreCase("Accept") }?.value
@@ -1620,8 +1861,14 @@ def handleRenderParameterizedSvg() {
     } catch (Exception ignored) {}
     boolean wantsRawSvg = (params?.raw?.toString() in ["1", "true"]) || (params?.format?.toString()?.equalsIgnoreCase("svg")) || (acceptHdr.contains("image/svg+xml") && !acceptHdr.contains("text/html"))
     if (wantsRawSvg) {
-        return render(status: 200, contentType: "image/svg+xml; charset=utf-8", data: svgMarkup)
+        return render(status: 200, contentType: "image/svg+xml; charset=utf-8", headers: noCacheHeaders, data: svgMarkup)
     }
+
+    Integer rawRefresh = parseIntOrNull(params?.refresh)
+    int refreshSec = (rawRefresh == null) ? 60 : ((rawRefresh <= 0) ? 0 : Math.max(15, Math.min(3600, rawRefresh)))
+    String autoRefreshScript = (refreshSec > 0)
+        ? """<script>(function(){var iv=${refreshSec * 1000};var tmr=setInterval(function(){if(document.hidden)return;var c=document.getElementById("svgContainer");if(!c){clearInterval(tmr);return;}var u=new URL(window.location.href);u.searchParams.set("raw","1");u.searchParams.set("_ts",String(Date.now()));fetch(u.toString(),{cache:"no-store"}).then(function(r){return r.ok?r.text():"";}).then(function(t){if(t&&t.indexOf("<svg")!==-1){var el=document.getElementById("svgContainer");if(el)el.innerHTML=t;}}).catch(function(){});},iv);window.addEventListener("pagehide",function(){clearInterval(tmr);});})();</script>"""
+        : ""
 
     String htmlPage = stripLibraryMarkers("""<!DOCTYPE html>
 <html lang="en">
@@ -1634,7 +1881,8 @@ def handleRenderParameterizedSvg() {
 </head>
 <body>
 <div id="svgContainer">${svgMarkup}</div>
+${autoRefreshScript}
 </body>
 </html>""")
-    return render(status: 200, contentType: "text/html; charset=utf-8", data: htmlPage)
+    return render(status: 200, contentType: "text/html; charset=utf-8", headers: noCacheHeaders, data: htmlPage)
 }

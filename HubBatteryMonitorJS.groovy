@@ -58,7 +58,9 @@ String getParentMainControllerJs() {
     sortDir: 1,
     headerBuiltForTypeFlag: null,
     batComboCtrl: null,
-    isReloading: false
+    isReloading: false,
+    autoRefreshTimer: null,
+    lastReloadMs: Date.now()
   };
 
   function esc(s) { return escapeHtml(s); }
@@ -370,7 +372,12 @@ String getParentMainControllerJs() {
     var roomCnt = Number(c.rooms || 0);
     var lowCritCnt = critCnt + lowCnt;
     var lowThr = Number(d.lowThresholdPct || 25);
+    var critThr = Number(d.criticalThresholdPct || 10);
     var staleHrs = Number(d.staleHours || 24);
+    var thrTxtEl = el("statusThresholdsTxt");
+    if (thrTxtEl) {
+      thrTxtEl.innerHTML = "Low &le; " + lowThr + "% &middot; Critical &le; " + critThr + "% &middot; Stale &gt; " + staleHrs + "h";
+    }
 
     var mCnt = el("kpiMonitoredCnt");
     if (mCnt) mCnt.textContent = String(total);
@@ -450,6 +457,7 @@ String getParentMainControllerJs() {
     if (st === "needs_battery" && !row.needsBattery) return false;
     if (st === "critical" && !row.isCritical) return false;
     if (st === "low" && !row.isLow) return false;
+    if (st === "replaced" && !row.isRecentlyReplaced) return false;
     if (st === "stale" && !row.isStale) return false;
     if (st === "ok" && (row.needsAttention || row.isUnknown)) return false;
 
@@ -513,6 +521,11 @@ String getParentMainControllerJs() {
       if (cmp === 0) {
         cmp = Number(b.trendSeverity || 0) - Number(a.trendSeverity || 0);
       }
+      if (cmp === 0) {
+        var ea = (a.estLifetimeDays !== null && a.estLifetimeDays !== undefined) ? Number(a.estLifetimeDays) : 999999;
+        var eb = (b.estLifetimeDays !== null && b.estLifetimeDays !== undefined) ? Number(b.estLifetimeDays) : 999999;
+        cmp = ea - eb;
+      }
     } else if (col === "batteryType" && state.showBatteryType) {
       if (!a.batteryType && b.batteryType) return 1;
       if (a.batteryType && !b.batteryType) return -1;
@@ -538,7 +551,7 @@ String getParentMainControllerJs() {
     state.headerBuiltForTypeFlag = state.showBatteryType;
 
     var cols = [
-      { key: "battery", label: "Battery Status", sortable: true, colCls: "hbm-col-battery" },
+      { key: "battery", label: "Status", sortable: true, colCls: "hbm-col-battery" },
       { key: "trend", label: "Trend", sortable: true, colCls: "hbm-col-trend" },
       { key: "name", label: "Device", hasSub: true, sortable: true },
       { key: "deviceType", label: "Type", sortable: true },
@@ -586,7 +599,7 @@ String getParentMainControllerJs() {
     var trFlt = document.createElement("tr");
     trFlt.className = "hbm-col-flt-row";
 
-    // 1. Battery Status combined filter (single PrimeVue dropdown with % expression box inside panel)
+    // 1. Status combined filter (single PrimeVue dropdown with % expression box inside panel)
     var thBatFlt = document.createElement("th");
     thBatFlt.className = "hbm-col-battery";
     thBatFlt.innerHTML = '<div class="hbm-hdr-flt-group"><div id="hbmBatComboHost" class="hbm-hdr-flt-dd is-bat-combo"></div></div>';
@@ -736,7 +749,7 @@ String getParentMainControllerJs() {
       state.batComboCtrl = window.mountHbmComboHeaderFilter(el("hbmBatComboHost"), {
         kind: "battery",
         dropdownId: "hbmBatteryComboDd",
-        ariaLabel: "Filter by battery status or percentage",
+        ariaLabel: "Filter by status or percentage",
         exprInputId: "hbmBatteryFilter",
         exprClearId: "hbmBatteryClearBtn",
         defaultValue: "all",
@@ -747,6 +760,7 @@ String getParentMainControllerJs() {
           { value: "ok", label: "Healthy (OK)", shortLabel: "OK", icon: "fa-circle-check", iconCls: "is-ok" },
           { value: "needs_battery", label: "Low & Critical", shortLabel: "Low & Crit", icon: "fa-battery-quarter", iconCls: "is-low" },
           { value: "low", label: "Low Only", shortLabel: "Low", icon: "fa-battery-quarter", iconCls: "is-low" },
+          { value: "replaced", label: "Recently Replaced", shortLabel: "New", icon: "fa-arrows-rotate", iconCls: "is-ok" },
           { value: "stale", label: "Stale / Offline Only", shortLabel: "Stale", icon: "fa-clock", iconCls: "is-stale" }
         ],
         getValue: function() { return state.filters.status || "all"; },
@@ -840,7 +854,7 @@ String getParentMainControllerJs() {
   }
 ''' + "\n" + '''
   function renderCombinedBatteryPill(r) {
-    return window.renderHbmCombinedBatteryPill(r);
+    return window.renderHbmCombinedBatteryPill(r, (state.data && state.data.replacementBadgeDays !== undefined) ? state.data.replacementBadgeDays : 3);
   }
 
   function saveInlineDeviceMeta(devId, newType, tickEl) {
@@ -896,7 +910,7 @@ String getParentMainControllerJs() {
 
     var filtered = state.devices.filter(matchesFilters).slice().sort(compareRows);
     tbody.innerHTML = "";
-    var hasCompound = filtered.some(function(r) { return String(r.statusLabel || "").length > 10; });
+    var hasCompound = filtered.some(function(r) { var sl = String(r.statusLabel || ""); return sl.indexOf("·") !== -1 || sl.length > 9; });
     tbody.classList.toggle("is-compound-status", hasCompound);
 
     var totalCnt = state.devices.length;
@@ -935,7 +949,7 @@ String getParentMainControllerJs() {
       var tdTrend = document.createElement("td");
       tdTrend.className = "hbm-col-trend";
       tdTrend.innerHTML = window.renderHbmTrendCellHtml
-        ? window.renderHbmTrendCellHtml(r, state.trendUnit, (state.data && state.data.criticalThresholdPct) || 10, (state.data && state.data.drainingRatePerWeek) || 0.25)
+        ? window.renderHbmTrendCellHtml(r, state.trendUnit, (state.data && state.data.criticalThresholdPct) || 10, (state.data && state.data.drainingRatePerWeek) || 0.25, (state.data && state.data.collectingMinDays) || 3)
         : "";
       tr.appendChild(tdTrend);
 
@@ -992,10 +1006,7 @@ String getParentMainControllerJs() {
       var tdAct = document.createElement("td");
       var actCls = r.isStale ? "hbm-act-stale" : "";
       var exactTip = r.lastActivityText ? (' title="Last event/activity: ' + esc(r.lastActivityText) + '"') : "";
-      tdAct.innerHTML = '<div class="flex flex-column line-height-2"' + exactTip + '>' +
-        '<span class="' + actCls + '">' + esc(r.lastActivityRel || "No activity") + '</span>' +
-        '<span class="text-xs text-500">' + esc(r.lastActivityText || "") + '</span>' +
-        '</div>';
+      tdAct.innerHTML = '<span class="white-space-nowrap' + (actCls ? (" " + actCls) : "") + '"' + exactTip + '>' + esc(r.lastActivityRel || "No activity") + '</span>';
       tr.appendChild(tdAct);
 
       // 6. Graph column (Last Column)
@@ -1029,11 +1040,17 @@ String getParentMainControllerJs() {
           state.rooms = Array.isArray(payload.rooms) ? payload.rooms : [];
           state.deviceTypeCatalog = Array.isArray(payload.deviceTypeCatalog) ? payload.deviceTypeCatalog : state.deviceTypeCatalog;
           state.typeCatalog = Array.isArray(payload.batteryTypeCatalog) ? payload.batteryTypeCatalog : state.typeCatalog;
+          state.lastReloadMs = Date.now();
           graphState.historyCache = null;
           graphState.byDeviceCache = {};
           syncFilterDropdownOptions();
           updateKpiAndRollupUi();
           renderTable();
+          if (graphState.isOpen && graphState.singleDeviceId) {
+            fetchBatteryHistoryPayload(graphState.singleDeviceId).then(function(hp) {
+              if (graphState.isOpen && hp && hp.ok) renderActiveGraphInModal(hp);
+            });
+          }
           return true;
         }
         return false;
@@ -1173,8 +1190,47 @@ String getParentMainControllerJs() {
   });
   if (document.body) spaRouteObs.observe(document.body, { childList: true, subtree: true });
 
+  function isMainAutoRefreshDeferred() {
+    if (document.hidden) return true;
+    if (document.querySelector(".p-dropdown.p-overlay-open")) return true;
+    var ae = document.activeElement;
+    if (ae && (ae.tagName === "INPUT" || ae.tagName === "SELECT" || ae.tagName === "TEXTAREA")) {
+      var card = document.getElementById("batteryDevicesCard");
+      if (card && card.contains(ae)) return true;
+    }
+    return false;
+  }
+
+  state.autoRefreshTimer = setInterval(function() {
+    if (!document.getElementById("batteryDevicesCard")) {
+      if (typeof window._rcBatteryMonitorSpaCleanup === "function") window._rcBatteryMonitorSpaCleanup();
+      return;
+    }
+    if (isMainAutoRefreshDeferred()) return;
+    reloadBootstrapData();
+  }, 60000);
+
+  if (window._hbmMainVisHandler) {
+    document.removeEventListener("visibilitychange", window._hbmMainVisHandler);
+    window._hbmMainVisHandler = null;
+  }
+  window._hbmMainVisHandler = function() {
+    if (!document.hidden && (Date.now() - Number(state.lastReloadMs || 0)) >= 58000 && !isMainAutoRefreshDeferred()) {
+      reloadBootstrapData();
+    }
+  };
+  document.addEventListener("visibilitychange", window._hbmMainVisHandler);
+
   window._rcBatteryMonitorSpaCleanup = function() {
     try { spaRouteObs.disconnect(); } catch (e0) {}
+    if (state.autoRefreshTimer) {
+      clearInterval(state.autoRefreshTimer);
+      state.autoRefreshTimer = null;
+    }
+    if (window._hbmMainVisHandler) {
+      document.removeEventListener("visibilitychange", window._hbmMainVisHandler);
+      window._hbmMainVisHandler = null;
+    }
     if (window._hbmGraphEscHandler) {
       window.removeEventListener("keydown", window._hbmGraphEscHandler, true);
       window._hbmGraphEscHandler = null;
@@ -1201,6 +1257,7 @@ String getParentMainControllerJs() {
     hiddenIds: {},
     rangeKey: "1y",
     curveMode: String((state.data && state.data.graphSmoothing) || "smooth"),
+    yScaleMode: String((state.data && state.data.graphYScale) || "adjusted"),
     historyCache: null,
     byDeviceCache: {},
     chartInstance: null,
@@ -1284,8 +1341,8 @@ String getParentMainControllerJs() {
     return window.buildHbmRangePresets ? window.buildHbmRangePresets(retDays) : [{ key: "1y", lbl: "1y", days: 365 }, { key: "90d", lbl: "90d", days: 90 }, { key: "30d", lbl: "30d", days: 30 }, { key: "7d", lbl: "7d", days: 7 }];
   }
 
-  function buildParameterizedGraphUrls(devIds, rangeKey, curveMode) {
-    return window.buildHbmParameterizedGraphUrls(BOOT, devIds, rangeKey, curveMode);
+  function buildParameterizedGraphUrls(devIds, rangeKey, curveMode, yScaleMode) {
+    return window.buildHbmParameterizedGraphUrls(BOOT, devIds, rangeKey, curveMode, yScaleMode);
   }
 
   function ensureGraphModalDom() {
@@ -1304,7 +1361,8 @@ String getParentMainControllerJs() {
         '</div>' +
         '<div class="p-dialog-content">' +
           '<div class="hbm-graph-toolbar">' +
-            '<div id="hbmGraphRangePills" class="hbm-range-pills"></div>' +
+            '<div id="hbmGraphRangeWrap" class="hbm-graph-range-wrap"></div>' +
+            '<div id="hbmGraphLatestTrend" class="hbm-graph-trend-wrap"></div>' +
           '</div>' +
           '<div id="hbmChartStage" class="hbm-chart-stage">' +
             '<canvas id="hbmHistoryCanvas"></canvas>' +
@@ -1386,6 +1444,7 @@ String getParentMainControllerJs() {
     graphState.mode = "single";
     graphState.singleDeviceId = String(row.id);
     graphState.curveMode = String((state.data && state.data.graphSmoothing) || "smooth");
+    graphState.yScaleMode = String((state.data && state.data.graphYScale) || "adjusted");
     graphState.hiddenIds = {};
     showAndLoadGraphModal();
   }
@@ -1423,15 +1482,16 @@ String getParentMainControllerJs() {
     });
   }
 
-  function renderSvgFallbackChart(boxEl, datasets, minSec, maxSec, lowThr, critThr) {
-    window.renderHbmSvgFallbackChart(boxEl, datasets, minSec, maxSec, lowThr, critThr, 860, 285);
+  function renderSvgFallbackChart(boxEl, datasets, minSec, maxSec, lowThr, critThr, swapsArg, yScaleArg) {
+    window.renderHbmSvgFallbackChart(boxEl, datasets, minSec, maxSec, lowThr, critThr, 860, 285, swapsArg, yScaleArg);
   }
 ''' + "\n" + '''
   function renderActiveGraphInModal(payloadArg, chartReadyArg) {
     var payload = payloadArg || graphState.historyCache;
     var hasChartJs = (chartReadyArg !== undefined) ? chartReadyArg : (typeof window.Chart === "function");
     var titleBox = document.getElementById("hbmGraphModalTitle");
-    var pillsBox = document.getElementById("hbmGraphRangePills");
+    var rangeWrap = document.getElementById("hbmGraphRangeWrap");
+    var trendBox = document.getElementById("hbmGraphLatestTrend");
     var legendBox = document.getElementById("hbmGraphLegendWrap");
     var cv = document.getElementById("hbmHistoryCanvas");
     var fb = document.getElementById("hbmChartFallbackBox");
@@ -1449,31 +1509,13 @@ String getParentMainControllerJs() {
     var critThr = Number(payload.criticalThresholdPct || (state.data && state.data.criticalThresholdPct) || 10);
     var nowSec = Number(payload.nowSec || Math.floor(Date.now() / 1000));
     var seriesMap = payload.series || {};
+    var swapsMap = payload.swaps || {};
 
-    // Build range pills in reversed order (longest -> shortest)
-    var presets = buildReversedRangePresets(retDays);
-    if (!presets.some(function(p) { return p.key === graphState.rangeKey; })) {
-      graphState.rangeKey = presets[0].key;
-    }
-
-    var presetSig = presets.map(function(p) { return p.key + ":" + p.lbl; }).join("|");
-    if (pillsBox.getAttribute("data-preset-sig") !== presetSig) {
-      pillsBox.setAttribute("data-preset-sig", presetSig);
-      pillsBox.innerHTML = presets.map(function(p) {
-        var act = (p.key === graphState.rangeKey) ? " is-active" : "";
-        return '<button type="button" class="hbm-range-pill' + act + '" data-range-key="' + p.key + '">' + esc(p.lbl) + '</button>';
-      }).join("");
-      pillsBox.querySelectorAll("[data-range-key]").forEach(function(btn) {
-        btn.addEventListener("click", function(e) {
-          e.preventDefault();
-          e.stopPropagation();
-          graphState.rangeKey = btn.getAttribute("data-range-key");
-          renderActiveGraphInModal();
-        });
-      });
-    } else {
-      pillsBox.querySelectorAll("[data-range-key]").forEach(function(btn) {
-        btn.classList.toggle("is-active", btn.getAttribute("data-range-key") === graphState.rangeKey);
+    graphState.rangeKey = window.normalizeHbmRangeKey ? window.normalizeHbmRangeKey(graphState.rangeKey) : "1y";
+    if (rangeWrap && window.mountOrSyncHbmRangeDropdown) {
+      window.mountOrSyncHbmRangeDropdown(rangeWrap, "hbmModalRangeSelect", graphState.rangeKey, function(nextKey) {
+        graphState.rangeKey = nextKey;
+        renderActiveGraphInModal();
       });
     }
 
@@ -1481,8 +1523,21 @@ String getParentMainControllerJs() {
     var sRow = state.devices.find(function(d) { return String(d.id) === String(graphState.singleDeviceId); });
     if (sRow) targetRows.push(sRow);
 
+    if (trendBox && window.renderHbmGraphLatestTrendHtml) {
+      trendBox.innerHTML = window.renderHbmGraphLatestTrendHtml(
+        targetRows,
+        state.trendUnit,
+        critThr,
+        (state.data && state.data.drainingRatePerWeek) || 0.25,
+        (state.data && state.data.fastDrainRatePerWeek) || 2.0,
+        (state.data && state.data.collectingMinDays) || 3
+      );
+    }
+
     var activeCurveMode = String(payload.graphSmoothing || (state.data && state.data.graphSmoothing) || graphState.curveMode || "smooth");
     graphState.curveMode = activeCurveMode;
+    var activeYScale = String(payload.graphYScale || (state.data && state.data.graphYScale) || graphState.yScaleMode || "adjusted");
+    graphState.yScaleMode = activeYScale;
 
     if (targetRows.length === 1) {
       var r0 = targetRows[0];
@@ -1493,7 +1548,8 @@ String getParentMainControllerJs() {
     var paramUrls = buildParameterizedGraphUrls(
       targetRows.map(function(r) { return String(r.id); }),
       graphState.rangeKey,
-      activeCurveMode
+      activeCurveMode,
+      activeYScale
     );
     var svgInp = document.getElementById("hbmModalSvgParamUrl");
     var fsInp = document.getElementById("hbmModalFsParamUrl");
@@ -1536,10 +1592,14 @@ String getParentMainControllerJs() {
       };
     });
 
+    var visibleSwaps = (targetRows.length === 1 && window.getHbmDeviceSwapsInWindow)
+      ? window.getHbmDeviceSwapsInWindow(targetRows[0], swapsMap, effectiveMinSec, nowSec)
+      : [];
+
     if (!hasChartJs) {
       cv.style.display = "none";
       fb.style.display = "block";
-      renderSvgFallbackChart(fb, datasets, effectiveMinSec, nowSec, lowThr, critThr);
+      renderSvgFallbackChart(fb, datasets, effectiveMinSec, nowSec, lowThr, critThr, visibleSwaps, activeYScale);
       return;
     }
 
@@ -1562,6 +1622,7 @@ String getParentMainControllerJs() {
     var maxChartXSec = fcSpec.maxXSec || nowSec;
     spanSec = Math.max(3600, maxChartXSec - effectiveMinSec);
     var chartDatasets = datasets.concat(fcSpec.forecasts || []);
+    var modalYBounds = window.computeHbmYAxisBounds ? window.computeHbmYAxisBounds(chartDatasets, activeYScale) : { min: 0, max: 100, stepSize: 20 };
 
     var thresholdGuidePlugin = {
       id: "hbmThresholdGuides",
@@ -1604,6 +1665,9 @@ String getParentMainControllerJs() {
             ctx.fillText(spec[2], area.left + 6, Math.max(area.top + 12, py - 4));
           }
         });
+        if (window.drawHbmSwapAnnotations && visibleSwaps.length > 0 && xScale) {
+          window.drawHbmSwapAnnotations(ctx, xScale, area, visibleSwaps, dark);
+        }
         if (graphState.hoverX !== null && graphState.hoverX >= area.left && graphState.hoverX <= area.right) {
           ctx.beginPath();
           ctx.setLineDash([3, 3]);
@@ -1648,12 +1712,12 @@ String getParentMainControllerJs() {
             }
           },
           y: {
-            min: 0,
-            max: 100,
+            min: modalYBounds.min,
+            max: modalYBounds.max,
             grid: { color: gridCol },
             ticks: {
               color: tickCol,
-              stepSize: 20,
+              stepSize: modalYBounds.stepSize,
               callback: function(val) { return val + "%"; }
             }
           }
@@ -1674,6 +1738,12 @@ String getParentMainControllerJs() {
                 }
                 var lbl = ds.label || "";
                 return (lbl ? (lbl + ": ") : "") + yv + "%";
+              },
+              afterBody: function(items) {
+                if (!items || items.length === 0 || !window.findHbmSwapNearPoint || visibleSwaps.length === 0) return [];
+                var xVal = items[0].parsed ? items[0].parsed.x : null;
+                var hit = (xVal !== null) ? window.findHbmSwapNearPoint(visibleSwaps, xVal) : null;
+                return hit ? ["Battery replaced: " + hit.fromPct + "% -> " + hit.toPct + "%"] : [];
               }
             }
           }
@@ -1943,8 +2013,7 @@ String getConfigPageControllerJs() {
         if (typeof syncTestNotificationButtonsState === "function") syncTestNotificationButtonsState();
       } else if (inputName === "excludedBatteryDevices") {
         BOOT.excludedIds = activeIds;
-        var exBadge = document.querySelector('details[data-sec-key="excluded battery devices (optional)"] > summary .rc-cfg-acc-badge');
-        if (exBadge) exBadge.textContent = activeIds.length + " excluded";
+        if (typeof refreshExcludedSectionBadge === "function") refreshExcludedSectionBadge();
       }
     }
 
@@ -2538,8 +2607,7 @@ String getConfigPageControllerJs() {
       });
 
       var SECTION_TITLES = {
-        "thresholds and stale detection": true,
-        "trend and drain rate": true,
+        "status and trend boundaries": true,
         "battery history and graphing": true,
         "notifications and alerts": true,
         "excluded battery devices (optional)": true,
@@ -2572,6 +2640,10 @@ String getConfigPageControllerJs() {
         return "Curve: Smooth";
       }
 
+      function formatYScaleConfigBadge(ysVal) {
+        return String(ysVal || "adjusted").toLowerCase() === "full" ? "Y-Axis: 0–100%" : "Y-Axis: ±10%";
+      }
+
       function formatTrendUnitConfigBadge(uVal) {
         var u = String(uVal || "week").toLowerCase();
         return "Unit: " + (u === "day" ? "%/day" : (u === "month" ? "%/month" : "%/week"));
@@ -2582,21 +2654,59 @@ String getConfigPageControllerJs() {
         return String(v);
       }
 
-      function formatTrendThresholdsBadge(fastWk, drainWk, uVal) {
+      function formatStatusSubBadge(lVal, cVal, sVal, rDays, rJump, rLowJump) {
+        var low = Math.max(5, Math.min(90, Number(lVal || 25)));
+        var crit = Math.max(1, Math.min(Math.min(50, low - 1), Number(cVal || 10)));
+        var stale = Math.max(1, Math.min(720, Number(sVal || 24)));
+        var rd = Math.max(0, Math.min(30, Number(rDays !== undefined && rDays !== null ? rDays : 3)));
+        var rj = Math.max(5, Math.min(80, Number(rJump || 20)));
+        var rlj = Math.max(3, Math.min(Math.min(50, rj), Number(rLowJump || 8)));
+        var newPart = rd > 0 ? ("New: " + rd + "d (+" + rj + "% / +" + rlj + "%)") : "New: Off";
+        return "Low <= " + low + "% · Critical <= " + crit + "% · Stale > " + stale + "h · " + newPart;
+      }
+
+      function formatTrendThresholdsBadge(fastWk, drainWk, uVal, collectDays) {
         var f = Math.max(0.1, Number(fastWk || 2.0));
         var d = Math.max(0.05, Math.min(Math.max(0.05, f - 0.05), Number(drainWk || 0.25)));
-        return formatTrendUnitConfigBadge(uVal) + " · Fast >= " + formatTrendRateNum(f) + "%/week · Draining " + formatTrendRateNum(d) + "–" + formatTrendRateNum(f) + "%/week · Stable < " + formatTrendRateNum(d) + "%/week";
+        var cd = Math.max(2, Math.min(14, Number(collectDays || 3)));
+        return formatTrendUnitConfigBadge(uVal) + " · Fast >= " + formatTrendRateNum(f) + "%/wk · Draining " + formatTrendRateNum(d) + "–" + formatTrendRateNum(f) + "%/wk · Collecting < " + cd + "d";
+      }
+
+      function formatCombinedBoundariesBadge(lVal, cVal, sVal, rDays, fastWk, drainWk) {
+        var low = Math.max(5, Math.min(90, Number(lVal || 25)));
+        var crit = Math.max(1, Math.min(Math.min(50, low - 1), Number(cVal || 10)));
+        var stale = Math.max(1, Math.min(720, Number(sVal || 24)));
+        var rd = Math.max(0, Math.min(30, Number(rDays !== undefined && rDays !== null ? rDays : 3)));
+        var f = Math.max(0.1, Number(fastWk || 2.0));
+        var d = Math.max(0.05, Math.min(Math.max(0.05, f - 0.05), Number(drainWk || 0.25)));
+        return "Low <= " + low + "% · Crit <= " + crit + "% · Stale > " + stale + "h · " + (rd > 0 ? ("New " + rd + "d") : "New Off") + " · Fast >= " + formatTrendRateNum(f) + "%/wk · Drain >= " + formatTrendRateNum(d) + "%/wk";
+      }
+
+      function formatExcludedConfigBadge(manualCnt, autoDisOn) {
+        return manualCnt + " excluded · " + (autoDisOn ? "Disabled auto-excluded" : "Disabled included");
+      }
+
+      function refreshExcludedSectionBadge() {
+        var eCnt = Array.isArray(BOOT.excludedIds) ? BOOT.excludedIds.length : 0;
+        var disEl = document.querySelector('input[type="checkbox"][name="settings[excludeDisabledDevices]"], input[type="checkbox"][name="excludeDisabledDevices"], input[type="checkbox"][id*="excludeDisabledDevices"]');
+        var autoDis = disEl ? Boolean(disEl.checked) : (BOOT.excludeDisabledDevices !== false);
+        var exBadge = document.querySelector('details[data-sec-key="excluded battery devices (optional)"] > summary .rc-cfg-acc-badge');
+        if (exBadge) exBadge.textContent = formatExcludedConfigBadge(eCnt, autoDis);
       }
 
       function getInitialBadgeForSection(secKey) {
-        if (secKey === "thresholds and stale detection") {
-          return "Low <= " + Number(BOOT.lowThresholdPct || 25) + "% · Critical <= " + Number(BOOT.criticalThresholdPct || 10) + "% · Stale > " + Number(BOOT.staleHours || 24) + "h";
-        }
-        if (secKey === "trend and drain rate") {
-          return formatTrendThresholdsBadge(BOOT.fastDrainRatePerWeek || 2.0, BOOT.drainingRatePerWeek || 0.25, BOOT.trendRateUnit || "week");
+        if (secKey === "status and trend boundaries") {
+          return formatCombinedBoundariesBadge(
+            BOOT.lowThresholdPct || 25,
+            BOOT.criticalThresholdPct || 10,
+            BOOT.staleHours || 24,
+            BOOT.replacementBadgeDays !== undefined ? BOOT.replacementBadgeDays : 3,
+            BOOT.fastDrainRatePerWeek || 2.0,
+            BOOT.drainingRatePerWeek || 0.25
+          );
         }
         if (secKey === "battery history and graphing") {
-          return formatRetentionConfigBadge(BOOT.historyRetentionDays || 365) + " · " + formatSmoothingConfigBadge(BOOT.graphSmoothing || "smooth");
+          return formatRetentionConfigBadge(BOOT.historyRetentionDays || 365) + " · " + formatSmoothingConfigBadge(BOOT.graphSmoothing || "smooth") + " · " + formatYScaleConfigBadge(BOOT.graphYScale || "adjusted");
         }
         if (secKey === "notifications and alerts") {
           var nCnt = Array.isArray(BOOT.notifyIds) ? BOOT.notifyIds.length : 0;
@@ -2607,7 +2717,7 @@ String getConfigPageControllerJs() {
         }
         if (secKey === "excluded battery devices (optional)") {
           var eCnt = Array.isArray(BOOT.excludedIds) ? BOOT.excludedIds.length : 0;
-          return eCnt + " excluded";
+          return formatExcludedConfigBadge(eCnt, BOOT.excludeDisabledDevices !== false);
         }
         if (secKey === "security & oauth token") {
           return BOOT.accessToken ? "OAuth Active" : "OAuth Off";
@@ -2665,116 +2775,171 @@ String getConfigPageControllerJs() {
         }
       });
 
-      var notifCardBody = document.querySelector('details[data-sec-key="notifications and alerts"] > .rc-cfg-accordion-body');
-      if (notifCardBody && !notifCardBody._rcSubWrapped) {
-        var markers = Array.prototype.slice.call(notifCardBody.querySelectorAll(".rc-cfg-subsec-marker"));
-        if (markers.length > 0) {
-          notifCardBody._rcSubWrapped = true;
-          var hostContainer = notifCardBody;
-          if (markers.length > 1) {
-            var anc = markers[0].parentElement;
-            while (anc && anc !== notifCardBody && !anc.contains(markers[1])) {
-              anc = anc.parentElement;
-            }
-            if (anc && notifCardBody.contains(anc)) hostContainer = anc;
+      ["status and trend boundaries", "notifications and alerts"].forEach(function(parentSecKey) {
+        var secCardBody = document.querySelector('details[data-sec-key="' + parentSecKey + '"] > .rc-cfg-accordion-body');
+        if (!secCardBody || secCardBody._rcSubWrapped) return;
+        var markers = Array.prototype.slice.call(secCardBody.querySelectorAll(".rc-cfg-subsec-marker"));
+        if (markers.length === 0) return;
+        secCardBody._rcSubWrapped = true;
+        var hostContainer = secCardBody;
+        if (markers.length > 1) {
+          var anc = markers[0].parentElement;
+          while (anc && anc !== secCardBody && !anc.contains(markers[1])) {
+            anc = anc.parentElement;
           }
-          var findChildOfHost = function(node) {
-            var curEl = node;
-            while (curEl && curEl.parentElement && curEl.parentElement !== hostContainer) {
-              curEl = curEl.parentElement;
-            }
-            return (curEl && curEl.parentElement === hostContainer) ? curEl : null;
-          };
-
-          var startCells = markers.map(function(mk) { return findChildOfHost(mk); });
-          markers.forEach(function(mk, idx) {
-            var startCell = startCells[idx];
-            if (!startCell || !startCell.parentElement) return;
-            var subKey = String(mk.getAttribute("data-subsec") || "");
-            var subTitle = String(mk.getAttribute("data-title") || "Sub-Section");
-            var subAccent = String(mk.getAttribute("data-accent") || "");
-
-            var subDet = document.createElement("details");
-            subDet.className = "p-card p-component border-1 surface-border border-round-lg shadow-none hubitat-accordion rc-sub-accordion" +
-              (subAccent === "summary" ? " rc-accent-summary" : (subAccent === "alert" ? " rc-accent-alert" : ""));
-            subDet.setAttribute("data-subsec-key", subKey);
-
-            var initSubBadge = "";
-            if (subKey === "devices") {
-              initSubBadge = (Array.isArray(BOOT.notifyIds) ? BOOT.notifyIds.length : 0) + " selected";
-            } else if (subKey === "summary") {
-              initSubBadge = formatSummaryBadgeLabel(Boolean(BOOT.scheduledSummaryOn), BOOT.summaryFrequency, BOOT.summaryHour);
-            } else if (subKey === "alert") {
-              initSubBadge = BOOT.immediateCriticalOn ? "Enabled" : "Disabled";
-            }
-
-            var subSum = document.createElement("summary");
-            subSum.innerHTML = '<div class="hubitat-summary-left flex align-items-center"><span>' + esc(subTitle) + '</span></div>' +
-              '<div class="hubitat-summary-right">' +
-              (initSubBadge ? ('<span class="rc-meta-pill rc-cfg-sub-badge">' + esc(initSubBadge) + '</span>') : '') +
-              '<span class="hubitat-accordion-icon"><i class="fa-regular fa-chevron-down"></i></span></div>';
-
-            var subBody = document.createElement("div");
-            subBody.className = "rc-accordion-body rc-sub-accordion-body";
-
-            subDet.appendChild(subSum);
-            subDet.appendChild(subBody);
-            hostContainer.insertBefore(subDet, startCell);
-
-            var nextStart = (idx + 1 < startCells.length) ? startCells[idx + 1] : null;
-            var curCell = startCell;
-            while (curCell && curCell !== nextStart) {
-              var nxtCell = curCell.nextElementSibling;
-              if (curCell.classList && curCell.classList.contains("rc-sub-accordion")) break;
-              subBody.appendChild(curCell);
-              curCell = nxtCell;
-            }
-          });
+          if (anc && secCardBody.contains(anc)) hostContainer = anc;
         }
-      }
+        var findChildOfHost = function(node) {
+          var curEl = node;
+          while (curEl && curEl.parentElement && curEl.parentElement !== hostContainer) {
+            curEl = curEl.parentElement;
+          }
+          return (curEl && curEl.parentElement === hostContainer) ? curEl : null;
+        };
+
+        var startCells = markers.map(function(mk) { return findChildOfHost(mk); });
+        markers.forEach(function(mk, idx) {
+          var startCell = startCells[idx];
+          if (!startCell || !startCell.parentElement) return;
+          var subKey = String(mk.getAttribute("data-subsec") || "");
+          var subTitle = String(mk.getAttribute("data-title") || "Sub-Section");
+          var subAccent = String(mk.getAttribute("data-accent") || "");
+          var defOpen = mk.getAttribute("data-open") === "true";
+
+          var subDet = document.createElement("details");
+          subDet.className = "p-card p-component border-1 surface-border border-round-lg shadow-none hubitat-accordion rc-sub-accordion" +
+            (subAccent === "summary" ? " rc-accent-summary" : (subAccent === "alert" ? " rc-accent-alert" : ""));
+          subDet.setAttribute("data-subsec-key", subKey);
+          if (defOpen) subDet.open = true;
+
+          var initSubBadge = "";
+          if (subKey === "statusBounds") {
+            initSubBadge = formatStatusSubBadge(BOOT.lowThresholdPct, BOOT.criticalThresholdPct, BOOT.staleHours, BOOT.replacementBadgeDays, BOOT.replacementJumpPct, BOOT.lowLevelReplacementJumpPct);
+          } else if (subKey === "trendBounds") {
+            initSubBadge = formatTrendThresholdsBadge(BOOT.fastDrainRatePerWeek, BOOT.drainingRatePerWeek, BOOT.trendRateUnit, BOOT.collectingMinDays);
+          } else if (subKey === "devices") {
+            initSubBadge = (Array.isArray(BOOT.notifyIds) ? BOOT.notifyIds.length : 0) + " selected";
+          } else if (subKey === "summary") {
+            initSubBadge = formatSummaryBadgeLabel(Boolean(BOOT.scheduledSummaryOn), BOOT.summaryFrequency, BOOT.summaryHour);
+          } else if (subKey === "alert") {
+            initSubBadge = BOOT.immediateCriticalOn ? "Enabled" : "Disabled";
+          }
+
+          var subSum = document.createElement("summary");
+          subSum.innerHTML = '<div class="hubitat-summary-left flex align-items-center"><span>' + esc(subTitle) + '</span></div>' +
+            '<div class="hubitat-summary-right">' +
+            (initSubBadge ? ('<span class="rc-meta-pill rc-cfg-sub-badge">' + esc(initSubBadge) + '</span>') : '') +
+            '<span class="hubitat-accordion-icon"><i class="fa-regular fa-chevron-down"></i></span></div>';
+
+          var subBody = document.createElement("div");
+          subBody.className = "rc-accordion-body rc-sub-accordion-body";
+
+          subDet.appendChild(subSum);
+          subDet.appendChild(subBody);
+          hostContainer.insertBefore(subDet, startCell);
+
+          var nextStart = (idx + 1 < startCells.length) ? startCells[idx + 1] : null;
+          var curCell = startCell;
+          while (curCell && curCell !== nextStart) {
+            var nxtCell = curCell.nextElementSibling;
+            if (curCell.classList && curCell.classList.contains("rc-sub-accordion")) break;
+            subBody.appendChild(curCell);
+            curCell = nxtCell;
+          }
+        });
+      });
 ''' + "\n" + '''
       if (window.initHubitatPrimeSwitches) window.initHubitatPrimeSwitches(document);
       upgradeNativeSelectsToPrimeDropdowns();
 
-      ["lowThresholdPct", "criticalThresholdPct", "staleHours"].forEach(function(nm) {
-        document.querySelectorAll('input[name="settings[' + nm + ']"], input[name="' + nm + '"], input[id*="' + nm + '"]').forEach(function(inp) {
-          if (inp._rcThrBadgeBound) return;
-          inp._rcThrBadgeBound = true;
-          var syncThrBadge = function() {
-            var lIn = document.querySelector('input[name="settings[lowThresholdPct]"], input[name="lowThresholdPct"]');
-            var cIn = document.querySelector('input[name="settings[criticalThresholdPct]"], input[name="criticalThresholdPct"]');
-            var sIn = document.querySelector('input[name="settings[staleHours]"], input[name="staleHours"]');
-            var lVal = lIn && lIn.value !== "" ? Number(lIn.value) : Number(BOOT.lowThresholdPct || 25);
-            var cVal = cIn && cIn.value !== "" ? Number(cIn.value) : Number(BOOT.criticalThresholdPct || 10);
-            var sVal = sIn && sIn.value !== "" ? Number(sIn.value) : Number(BOOT.staleHours || 24);
-            var thrBadge = document.querySelector('details[data-sec-key="thresholds and stale detection"] > summary .rc-cfg-acc-badge');
-            if (thrBadge) thrBadge.textContent = "Low <= " + lVal + "% · Critical <= " + cVal + "% · Stale > " + sVal + "h";
-          };
-          inp.addEventListener("input", syncThrBadge);
-          inp.addEventListener("change", syncThrBadge);
-        });
-      });
+      var renderStatusAndTrendBoundariesUi = function() {
+        var lIn = document.querySelector('input[name="settings[lowThresholdPct]"], input[name="lowThresholdPct"], input[id*="lowThresholdPct"]');
+        var cIn = document.querySelector('input[name="settings[criticalThresholdPct]"], input[name="criticalThresholdPct"], input[id*="criticalThresholdPct"]');
+        var sIn = document.querySelector('input[name="settings[staleHours]"], input[name="staleHours"], input[id*="staleHours"]');
+        var rdIn = document.querySelector('input[name="settings[replacementBadgeDays]"], input[name="replacementBadgeDays"], input[id*="replacementBadgeDays"]');
+        var rjIn = document.querySelector('input[name="settings[replacementJumpPct]"], input[name="replacementJumpPct"], input[id*="replacementJumpPct"]');
+        var rljIn = document.querySelector('input[name="settings[lowLevelReplacementJumpPct]"], input[name="lowLevelReplacementJumpPct"], input[id*="lowLevelReplacementJumpPct"]');
 
-      var renderTrendThresholdsPreviewAndBadge = function() {
+        var lRaw = (lIn && lIn.value !== "") ? Number(lIn.value) : Number(BOOT.lowThresholdPct || 25);
+        var cRaw = (cIn && cIn.value !== "") ? Number(cIn.value) : Number(BOOT.criticalThresholdPct || 10);
+        var sRaw = (sIn && sIn.value !== "") ? Number(sIn.value) : Number(BOOT.staleHours || 24);
+        var rdRaw = (rdIn && rdIn.value !== "") ? Number(rdIn.value) : Number(BOOT.replacementBadgeDays !== undefined ? BOOT.replacementBadgeDays : 3);
+        var rjRaw = (rjIn && rjIn.value !== "") ? Number(rjIn.value) : Number(BOOT.replacementJumpPct || 20);
+        var rljRaw = (rljIn && rljIn.value !== "") ? Number(rljIn.value) : Number(BOOT.lowLevelReplacementJumpPct || 8);
+
+        var lowVal = Math.max(5, Math.min(90, isNaN(lRaw) ? 25 : Math.round(lRaw)));
+        var critVal = Math.max(1, Math.min(Math.min(50, lowVal - 1), isNaN(cRaw) ? 10 : Math.round(cRaw)));
+        var staleVal = Math.max(1, Math.min(720, isNaN(sRaw) ? 24 : Math.round(sRaw)));
+        var replDays = Math.max(0, Math.min(30, isNaN(rdRaw) ? 3 : Math.round(rdRaw)));
+        var replJump = Math.max(5, Math.min(80, isNaN(rjRaw) ? 20 : Math.round(rjRaw)));
+        var lowReplJump = Math.max(3, Math.min(Math.min(50, replJump), isNaN(rljRaw) ? 8 : Math.round(rljRaw)));
+
         var fIn = document.querySelector('input[name="settings[fastDrainRatePerWeek]"], input[name="fastDrainRatePerWeek"], input[id*="fastDrainRatePerWeek"]');
         var dIn = document.querySelector('input[name="settings[drainingRatePerWeek]"], input[name="drainingRatePerWeek"], input[id*="drainingRatePerWeek"]');
+        var cdIn = document.querySelector('input[name="settings[collectingMinDays]"], input[name="collectingMinDays"], input[id*="collectingMinDays"]');
         var uEl = document.querySelector('select[name="settings[trendRateUnit]"], select[name="trendRateUnit"], select[id*="trendRateUnit"]');
+
         var fRaw = (fIn && fIn.value !== "") ? Number(String(fIn.value).replace(",", ".")) : Number(BOOT.fastDrainRatePerWeek || 2.0);
         var dRaw = (dIn && dIn.value !== "") ? Number(String(dIn.value).replace(",", ".")) : Number(BOOT.drainingRatePerWeek || 0.25);
+        var cdRaw = (cdIn && cdIn.value !== "") ? Number(cdIn.value) : Number(BOOT.collectingMinDays || 3);
         var tu = uEl ? String(uEl.value || "week") : String(BOOT.trendRateUnit || "week");
         if (isNaN(fRaw) || fRaw <= 0) fRaw = 2.0;
         if (isNaN(dRaw) || dRaw <= 0) dRaw = 0.25;
         var fWk = Math.max(0.1, Math.min(100, fRaw));
         var dWk = Math.max(0.05, Math.min(Math.max(0.05, Math.round((fWk - 0.05) * 100) / 100), dRaw));
+        var colDays = Math.max(2, Math.min(14, isNaN(cdRaw) ? 3 : Math.round(cdRaw)));
 
-        var trBadge = document.querySelector('details[data-sec-key="trend and drain rate"] > summary .rc-cfg-acc-badge');
-        if (trBadge) trBadge.textContent = formatTrendThresholdsBadge(fWk, dWk, tu);
+        var parentBoundsBadge = document.querySelector('details[data-sec-key="status and trend boundaries"] > summary .rc-cfg-acc-badge');
+        if (parentBoundsBadge) {
+          parentBoundsBadge.textContent = formatCombinedBoundariesBadge(lowVal, critVal, staleVal, replDays, fWk, dWk);
+        }
+        var stSubBadge = document.querySelector('details.rc-sub-accordion[data-subsec-key="statusBounds"] > summary .rc-cfg-sub-badge');
+        if (stSubBadge) {
+          stSubBadge.textContent = formatStatusSubBadge(lowVal, critVal, staleVal, replDays, replJump, lowReplJump);
+        }
+        var trSubBadge = document.querySelector('details.rc-sub-accordion[data-subsec-key="trendBounds"] > summary .rc-cfg-sub-badge');
+        if (trSubBadge) {
+          trSubBadge.textContent = formatTrendThresholdsBadge(fWk, dWk, tu, colDays);
+        }
+
+        var stPrevBox = document.getElementById("rcStatusBoundariesPreview");
+        if (stPrevBox) {
+          var lowBandTxt = (critVal + 1 === lowVal) ? (lowVal + "%") : ((critVal + 1) + "% &ndash; " + lowVal + "%");
+          var newBandTxt = (replDays > 0)
+            ? ('Shown for ' + replDays + (replDays === 1 ? ' day' : ' days') + ' on &ge; +' + replJump + '% jump <span class="text-600 font-normal">(or &ge; +' + lowReplJump + '% when starting &le; 15%)</span>')
+            : '<span class="text-600 font-normal">Disabled (0 days) &mdash; swap events still reset trend cycles and graph annotations</span>';
+          stPrevBox.innerHTML = '<div class="rc-tpl-preview">' +
+            '<div class="rc-tpl-preview-hdr">Active Status &amp; Replacement Bands</div>' +
+            '<div class="flex flex-column gap-2 text-sm">' +
+              '<div class="flex align-items-center justify-content-between flex-wrap gap-2">' +
+                '<span class="hbm-trd-pop-badge is-stable"><i class="fa-regular fa-battery-full"></i><span>OK</span></span>' +
+                '<span class="font-semibold text-900">&gt; ' + lowVal + '% <span class="text-600 font-normal">(' + (lowVal + 1) + '% &ndash; 100%, active within ' + staleVal + 'h)</span></span>' +
+              '</div>' +
+              '<div class="flex align-items-center justify-content-between flex-wrap gap-2">' +
+                '<span class="hbm-trd-pop-badge is-draining"><i class="fa-regular fa-battery-quarter"></i><span>Low</span></span>' +
+                '<span class="font-semibold text-900">' + lowBandTxt + '</span>' +
+              '</div>' +
+              '<div class="flex align-items-center justify-content-between flex-wrap gap-2">' +
+                '<span class="hbm-trd-pop-badge is-fast"><i class="fa-regular fa-battery-empty"></i><span>Critical</span></span>' +
+                '<span class="font-semibold text-900">&le; ' + critVal + '% <span class="text-600 font-normal">(0% &ndash; ' + critVal + '%)</span></span>' +
+              '</div>' +
+              '<div class="flex align-items-center justify-content-between flex-wrap gap-2">' +
+                '<span class="hbm-trd-pop-badge is-stale"><i class="fa-regular fa-clock"></i><span>Stale / Offline</span></span>' +
+                '<span class="font-semibold text-900">&gt; ' + staleVal + 'h silent <span class="text-600 font-normal">(or immediate driver offline state)</span></span>' +
+              '</div>' +
+              '<div class="flex align-items-center justify-content-between flex-wrap gap-2">' +
+                '<span class="hbm-trd-pop-badge is-stable"><i class="fa-regular fa-arrows-rotate"></i><span>&middot; New</span></span>' +
+                '<span class="font-semibold text-900">' + newBandTxt + '</span>' +
+              '</div>' +
+            '</div>' +
+          '</div>';
+        }
 
         var prevBox = document.getElementById("rcTrendThresholdsPreview");
         if (prevBox) {
           var fmtU = window.formatHbmThresholdInUnit || function(w, u) { return w + "%/week"; };
           prevBox.innerHTML = '<div class="rc-tpl-preview">' +
-            '<div class="rc-tpl-preview-hdr">Active Classification Bands (Per Week · Per Day · Per Month)</div>' +
+            '<div class="rc-tpl-preview-hdr">Active Trend Classification Bands (Per Week · Per Day · Per Month)</div>' +
             '<div class="flex flex-column gap-2 text-sm">' +
               '<div class="flex align-items-center justify-content-between flex-wrap gap-2">' +
                 '<span class="hbm-trd-pop-badge is-fast"><i class="fa-regular fa-triangle-exclamation"></i><span>Fast Drain</span></span>' +
@@ -2788,29 +2953,36 @@ String getConfigPageControllerJs() {
                 '<span class="hbm-trd-pop-badge is-stable"><i class="fa-regular fa-arrow-right"></i><span>Stable</span></span>' +
                 '<span class="font-semibold text-900">&lt; ' + esc(fmtU(dWk, "week")) + ' <span class="text-600 font-normal">(&lt; ' + esc(fmtU(dWk, "day")) + ' &middot; &lt; ' + esc(fmtU(dWk, "month")) + ')</span></span>' +
               '</div>' +
+              '<div class="flex align-items-center justify-content-between flex-wrap gap-2">' +
+                '<span class="hbm-trd-pop-badge is-collecting"><i class="fa-regular fa-clock"></i><span>Collecting</span></span>' +
+                '<span class="font-semibold text-900">&lt; ' + colDays + ' distinct days <span class="text-600 font-normal">(post-install or post-replacement warm-up window)</span></span>' +
+              '</div>' +
             '</div>' +
           '</div>';
         }
       };
-      ["trendRateUnit", "fastDrainRatePerWeek", "drainingRatePerWeek"].forEach(function(nm) {
+
+      ["lowThresholdPct", "criticalThresholdPct", "staleHours", "replacementBadgeDays", "replacementJumpPct", "lowLevelReplacementJumpPct", "trendRateUnit", "fastDrainRatePerWeek", "drainingRatePerWeek", "collectingMinDays"].forEach(function(nm) {
         document.querySelectorAll('select[name="settings[' + nm + ']"], select[name="' + nm + '"], select[id*="' + nm + '"], input[name="settings[' + nm + ']"], input[name="' + nm + '"], input[id*="' + nm + '"]').forEach(function(inp) {
-          if (inp._rcTrdThrBound) return;
-          inp._rcTrdThrBound = true;
-          inp.addEventListener("input", renderTrendThresholdsPreviewAndBadge);
-          inp.addEventListener("change", renderTrendThresholdsPreviewAndBadge);
+          if (inp._rcBoundsPreviewBound) return;
+          inp._rcBoundsPreviewBound = true;
+          inp.addEventListener("input", renderStatusAndTrendBoundariesUi);
+          inp.addEventListener("change", renderStatusAndTrendBoundariesUi);
         });
       });
-      renderTrendThresholdsPreviewAndBadge();
+      renderStatusAndTrendBoundariesUi();
 
       var syncGraphingSectionBadge = function() {
         var rEl = document.querySelector('input[name="settings[historyRetentionDays]"], input[name="historyRetentionDays"], input[id*="historyRetentionDays"]');
         var sEl = document.querySelector('select[name="settings[graphSmoothing]"], select[name="graphSmoothing"], select[id*="graphSmoothing"]');
+        var yEl = document.querySelector('select[name="settings[graphYScale]"], select[name="graphYScale"], select[id*="graphYScale"]');
         var v = (rEl && rEl.value !== "") ? Number(rEl.value) : Number(BOOT.historyRetentionDays || 365);
         var sm = sEl ? String(sEl.value || "smooth") : String(BOOT.graphSmoothing || "smooth");
+        var ys = yEl ? String(yEl.value || "adjusted") : String(BOOT.graphYScale || "adjusted");
         var b = document.querySelector('details[data-sec-key="battery history and graphing"] > summary .rc-cfg-acc-badge');
-        if (b && !isNaN(v)) b.textContent = formatRetentionConfigBadge(v) + " · " + formatSmoothingConfigBadge(sm);
+        if (b && !isNaN(v)) b.textContent = formatRetentionConfigBadge(v) + " · " + formatSmoothingConfigBadge(sm) + " · " + formatYScaleConfigBadge(ys);
       };
-      document.querySelectorAll('input[name="settings[historyRetentionDays]"], input[name="historyRetentionDays"], input[id*="historyRetentionDays"], select[name="settings[graphSmoothing]"], select[name="graphSmoothing"], select[id*="graphSmoothing"]').forEach(function(gIn) {
+      document.querySelectorAll('input[name="settings[historyRetentionDays]"], input[name="historyRetentionDays"], input[id*="historyRetentionDays"], select[name="settings[graphSmoothing]"], select[name="graphSmoothing"], select[id*="graphSmoothing"], select[name="settings[graphYScale]"], select[name="graphYScale"], select[id*="graphYScale"]').forEach(function(gIn) {
         if (gIn._rcRetBadgeBound) return;
         gIn._rcRetBadgeBound = true;
         gIn.addEventListener("input", syncGraphingSectionBadge);
@@ -2829,6 +3001,13 @@ String getConfigPageControllerJs() {
 
       mountModernDevicePicker("rcNotifyDevicePicker", "notificationDevices", "capability.notification", BOOT.notifyIds, "No Notification devices found on this hub.", "selected", false);
       mountModernDevicePicker("rcExcludedDevicePicker", "excludedBatteryDevices", "capability.battery", BOOT.excludedIds, "No Battery devices found on this hub.", "excluded", true);
+      document.querySelectorAll('[name="settings[excludeDisabledDevices]"], [name="excludeDisabledDevices"], [id*="excludeDisabledDevices"]').forEach(function(ctrl) {
+        if (ctrl._rcExclDisBound) return;
+        ctrl._rcExclDisBound = true;
+        ctrl.addEventListener("change", refreshExcludedSectionBadge);
+        ctrl.addEventListener("click", function() { setTimeout(refreshExcludedSectionBadge, 10); });
+      });
+      refreshExcludedSectionBadge();
       mountAllNotificationTemplateBuilders();
 
       bindTestNotificationButton("sendTestSummaryBtn", "sendTestSummaryBtnWrap", "fa-paper-plane", "Send Test Summary", "/api/notify/test", "Summary sent!");
@@ -2933,9 +3112,44 @@ String getConfigPageControllerJs() {
     }
   }
 
+  function ensureConfigHostBackButton() {
+    var bar = document.getElementById("divAppUISettings");
+    var appIdStr = String((BOOT && BOOT.appId) || "").trim();
+    if (!bar || !appIdStr || document.getElementById("rcBackToParentWrap")) return;
+    var pUrl = "/installedapp/configure/" + encodeURIComponent(appIdStr) + "/mainPage";
+    var ttl = "Back to Hub Battery Monitor";
+    var w = document.createElement("div");
+    w.id = "rcBackToParentWrap";
+    w.className = "p-2";
+    var a = document.createElement("a");
+    a.id = "rcBackToParentLink";
+    a.href = pUrl;
+    a.title = ttl;
+    a.setAttribute("aria-label", ttl);
+    a.className = "no-underline";
+    a.addEventListener("click", function(ev) {
+      if (ev && (ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.altKey || (ev.button != null && ev.button !== 0))) return;
+      if (ev) { ev.preventDefault(); ev.stopPropagation(); }
+      if (typeof window._rcBatteryCfgSpaCleanup === "function") window._rcBatteryCfgSpaCleanup();
+      window.location.href = pUrl;
+    });
+    var ic = document.createElement("i");
+    ic.className = "fa-regular fa-arrow-left text-2xl";
+    a.appendChild(ic);
+    w.appendChild(a);
+    var tEl = document.getElementById("divAppUIAppTitle");
+    if (tEl && tEl.parentElement === bar) bar.insertBefore(w, tEl.nextSibling);
+    else {
+      var fIc = bar.querySelector('a[href*="/installedapp/status/"], #divExpandAppUI, a[href*="/logs"]');
+      var rW = fIc ? (fIc.parentElement === bar ? fIc : fIc.parentElement) : bar.firstChild;
+      bar.insertBefore(w, rW);
+    }
+  }
+
   function initCfg() {
     var staleBackCfg = document.getElementById("rcBackToParentWrap");
     if (staleBackCfg && staleBackCfg.parentNode) staleBackCfg.parentNode.removeChild(staleBackCfg);
+    ensureConfigHostBackButton();
     var staleModal = document.getElementById("rcCfgRegenModal");
     if (staleModal && staleModal.parentNode) staleModal.parentNode.removeChild(staleModal);
     var cfgObs = new MutationObserver(function() {
@@ -2948,6 +3162,8 @@ String getConfigPageControllerJs() {
     if (document.body) cfgObs.observe(document.body, { childList: true, subtree: true });
     window._rcBatteryCfgSpaCleanup = function() {
       try { cfgObs.disconnect(); } catch (eO) {}
+      var cfgBk = document.getElementById("rcBackToParentWrap");
+      if (cfgBk && cfgBk.parentNode) cfgBk.parentNode.removeChild(cfgBk);
       if (tplSaveTimer) { clearTimeout(tplSaveTimer); tplSaveTimer = null; }
       if (cfgLayoutTimer) { clearTimeout(cfgLayoutTimer); cfgLayoutTimer = null; }
       window._rcBatteryCfgFlushTpl = null;
@@ -2966,7 +3182,7 @@ String getConfigPageControllerJs() {
     };
     applyConfigLayout();
     autoSyncBatteryPool();
-    cfgLayoutTimer = setTimeout(applyConfigLayout, 180);
+    cfgLayoutTimer = setTimeout(function() { ensureConfigHostBackButton(); applyConfigLayout(); }, 180);
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", initCfg, { once: true });
   else initCfg();
@@ -3008,6 +3224,7 @@ String getComparePageControllerJs() {
     selectedMap: {},
     rangeKey: "1y",
     curveMode: String(snap.graphSmoothing || "smooth"),
+    yScaleMode: String(snap.graphYScale || "adjusted"),
     trendUnit: String(snap.trendRateUnit || "week"),
     historyCache: null,
     chartInstance: null,
@@ -3026,7 +3243,10 @@ String getComparePageControllerJs() {
     sortCol: "name",
     sortDir: 1,
     batComboCtrl: null,
-    headerBuilt: false
+    headerBuilt: false,
+    isReloading: false,
+    autoRefreshTimer: null,
+    lastReloadMs: Date.now()
   };
 
   function esc(s) { return escapeHtml(s); }
@@ -3104,6 +3324,7 @@ String getComparePageControllerJs() {
     if (chosenIds === null) {
       chosenIds = cmpState.devices.map(function(d) { return String(d.id); });
     }
+    cmpState.rangeKey = window.normalizeHbmRangeKey ? window.normalizeHbmRangeKey(cmpState.rangeKey) : "1y";
     cmpState.selectedMap = {};
     chosenIds.forEach(function(id) { cmpState.selectedMap[String(id)] = true; });
   }
@@ -3150,6 +3371,7 @@ String getComparePageControllerJs() {
     if (st === "needs_battery" && !row.needsBattery) return false;
     if (st === "critical" && !row.isCritical) return false;
     if (st === "low" && !row.isLow) return false;
+    if (st === "replaced" && !row.isRecentlyReplaced) return false;
     if (st === "stale" && !row.isStale) return false;
     if (st === "ok" && (row.needsAttention || row.isUnknown)) return false;
 
@@ -3199,6 +3421,11 @@ String getComparePageControllerJs() {
       if (cmp === 0) {
         cmp = Number(b.trendSeverity || 0) - Number(a.trendSeverity || 0);
       }
+      if (cmp === 0) {
+        var ea2 = (a.estLifetimeDays !== null && a.estLifetimeDays !== undefined) ? Number(a.estLifetimeDays) : 999999;
+        var eb2 = (b.estLifetimeDays !== null && b.estLifetimeDays !== undefined) ? Number(b.estLifetimeDays) : 999999;
+        cmp = ea2 - eb2;
+      }
     } else if (col === "deviceType") {
       cmp = natCmp(a.deviceType || "Other", b.deviceType || "Other");
     } else if (col === "room") {
@@ -3227,7 +3454,7 @@ String getComparePageControllerJs() {
 
     var cols = [
       { key: "selected", label: "Compare", sortable: true, colCls: "hbm-col-cmp-sel" },
-      { key: "battery", label: "Battery Status", sortable: true, colCls: "hbm-col-battery" },
+      { key: "battery", label: "Status", sortable: true, colCls: "hbm-col-battery" },
       { key: "trend", label: "Trend", sortable: true, colCls: "hbm-col-trend" },
       { key: "name", label: "Device", hasSub: true, sortable: true },
       { key: "deviceType", label: "Type", sortable: true },
@@ -3273,7 +3500,7 @@ String getComparePageControllerJs() {
     '</div>';
     trFlt.appendChild(thSelFlt);
 
-    // 2. Battery Status combined filter (single PrimeVue dropdown with % expression box inside panel)
+    // 2. Status combined filter (single PrimeVue dropdown with % expression box inside panel)
     var thBatFlt = document.createElement("th");
     thBatFlt.className = "hbm-col-battery";
     thBatFlt.innerHTML = '<div class="hbm-hdr-flt-group"><div id="cmpBatComboHost" class="hbm-hdr-flt-dd is-bat-combo"></div></div>';
@@ -3485,7 +3712,7 @@ String getComparePageControllerJs() {
       cmpState.batComboCtrl = window.mountHbmComboHeaderFilter(el("cmpBatComboHost"), {
         kind: "battery",
         dropdownId: "cmpBatteryComboDd",
-        ariaLabel: "Filter by battery status or percentage",
+        ariaLabel: "Filter by status or percentage",
         exprInputId: "cmpBatteryFilter",
         exprClearId: "cmpBatteryClearBtn",
         defaultValue: "all",
@@ -3496,6 +3723,7 @@ String getComparePageControllerJs() {
           { value: "ok", label: "Healthy (OK)", shortLabel: "OK", icon: "fa-circle-check", iconCls: "is-ok" },
           { value: "needs_battery", label: "Low & Critical", shortLabel: "Low & Crit", icon: "fa-battery-quarter", iconCls: "is-low" },
           { value: "low", label: "Low Only", shortLabel: "Low", icon: "fa-battery-quarter", iconCls: "is-low" },
+          { value: "replaced", label: "Recently Replaced", shortLabel: "New", icon: "fa-arrows-rotate", iconCls: "is-ok" },
           { value: "stale", label: "Stale / Offline Only", shortLabel: "Stale", icon: "fa-clock", iconCls: "is-stale" }
         ],
         getValue: function() { return cmpState.filters.status || "all"; },
@@ -3558,7 +3786,7 @@ String getComparePageControllerJs() {
   }
 ''' + "\n" + '''
   function renderCombinedBatteryPill(r) {
-    return window.renderHbmCombinedBatteryPill(r);
+    return window.renderHbmCombinedBatteryPill(r, (cmpState.data && cmpState.data.replacementBadgeDays !== undefined) ? cmpState.data.replacementBadgeDays : 3);
   }
 
   function toggleDeviceSelected(devId, nextState) {
@@ -3622,7 +3850,7 @@ String getComparePageControllerJs() {
     var filtered = cmpState.devices.filter(matchesCmpFilters).slice().sort(compareCmpRows);
     syncCmpMasterToggleUi(filtered);
     tbody.innerHTML = "";
-    var hasCmpCompound = filtered.some(function(r) { return String(r.statusLabel || "").length > 10; });
+    var hasCmpCompound = filtered.some(function(r) { var sl = String(r.statusLabel || ""); return sl.indexOf("·") !== -1 || sl.length > 9; });
     tbody.classList.toggle("is-compound-status", hasCmpCompound);
     var totalCnt = cmpState.devices.length;
     var selCnt = cmpState.devices.filter(function(d) { return Boolean(cmpState.selectedMap[String(d.id)]); }).length;
@@ -3695,7 +3923,7 @@ String getComparePageControllerJs() {
       var tdTrend = document.createElement("td");
       tdTrend.className = "hbm-col-trend";
       tdTrend.innerHTML = window.renderHbmTrendCellHtml
-        ? window.renderHbmTrendCellHtml(r, cmpState.trendUnit, (cmpState.data && cmpState.data.criticalThresholdPct) || 10, (cmpState.data && cmpState.data.drainingRatePerWeek) || 0.25)
+        ? window.renderHbmTrendCellHtml(r, cmpState.trendUnit, (cmpState.data && cmpState.data.criticalThresholdPct) || 10, (cmpState.data && cmpState.data.drainingRatePerWeek) || 0.25, (cmpState.data && cmpState.data.collectingMinDays) || 3)
         : "";
       tr.appendChild(tdTrend);
 
@@ -3723,10 +3951,7 @@ String getComparePageControllerJs() {
       var tdAct = document.createElement("td");
       var actCls = r.isStale ? "hbm-act-stale" : "";
       var exactTip = r.lastActivityText ? (' title="Last event/activity: ' + esc(r.lastActivityText) + '"') : "";
-      tdAct.innerHTML = '<div class="flex flex-column line-height-2"' + exactTip + '>' +
-        '<span class="' + actCls + '">' + esc(r.lastActivityRel || "No activity") + '</span>' +
-        '<span class="text-xs text-500">' + esc(r.lastActivityText || "") + '</span>' +
-      '</div>';
+      tdAct.innerHTML = '<span class="white-space-nowrap' + (actCls ? (" " + actCls) : "") + '"' + exactTip + '>' + esc(r.lastActivityRel || "No activity") + '</span>';
       tr.appendChild(tdAct);
 
       tbody.appendChild(tr);
@@ -3758,18 +3983,15 @@ String getComparePageControllerJs() {
     return window.resolveHbmRangeSeconds ? window.resolveHbmRangeSeconds(rangeKey, retDays) : (Math.max(1, Number(retDays || 365)) * 86400);
   }
 
-  function renderSvgFallback(boxEl, datasets, minSec, maxSec, lowThr, critThr) {
-    window.renderHbmSvgFallbackChart(boxEl, datasets, minSec, maxSec, lowThr, critThr, 960, 440);
-  }
-
-  function buildCmpReversedPresets(retDays) {
-    return window.buildHbmRangePresets ? window.buildHbmRangePresets(retDays) : [{ key: "1y", lbl: "1y", days: 365 }, { key: "90d", lbl: "90d", days: 90 }, { key: "30d", lbl: "30d", days: 30 }, { key: "7d", lbl: "7d", days: 7 }];
+  function renderSvgFallback(boxEl, datasets, minSec, maxSec, lowThr, critThr, swapsArg, yScaleArg) {
+    window.renderHbmSvgFallbackChart(boxEl, datasets, minSec, maxSec, lowThr, critThr, 960, 440, swapsArg, yScaleArg);
   }
 
   function updateCmpParamUrlFields() {
     var ids = alphaSorted.filter(function(r) { return Boolean(cmpState.selectedMap[String(r.id)]); }).map(function(r) { return String(r.id); });
     var curMode = String((cmpState.historyCache && cmpState.historyCache.graphSmoothing) || (cmpState.data && cmpState.data.graphSmoothing) || cmpState.curveMode || "smooth");
-    var urls = window.buildHbmParameterizedGraphUrls(BOOT, ids, cmpState.rangeKey || "1y", curMode);
+    var curYScale = String((cmpState.historyCache && cmpState.historyCache.graphYScale) || (cmpState.data && cmpState.data.graphYScale) || cmpState.yScaleMode || "adjusted");
+    var urls = window.buildHbmParameterizedGraphUrls(BOOT, ids, cmpState.rangeKey || "1y", curMode, curYScale);
     var svgIn = el("cmpSvgParamUrl"), fsIn = el("cmpFsParamUrl");
     if (svgIn) svgIn.value = urls.svgUrl;
     if (fsIn) fsIn.value = urls.fullscreenUrl;
@@ -3777,10 +3999,33 @@ String getComparePageControllerJs() {
 
   function renderCompareGraph() {
     var payload = cmpState.historyCache;
-    var pillsBox = el("hbmCompareRangePills");
+    var rangeWrap = el("hbmCompareRangeWrap");
+    var trendBox = el("hbmCompareLatestTrend");
     var cv = el("hbmCompareCanvas");
     var fb = el("hbmCompareFallbackBox");
     if (!cv || !fb) return;
+
+    cmpState.rangeKey = window.normalizeHbmRangeKey ? window.normalizeHbmRangeKey(cmpState.rangeKey) : "1y";
+    if (rangeWrap && window.mountOrSyncHbmRangeDropdown) {
+      window.mountOrSyncHbmRangeDropdown(rangeWrap, "hbmCompareRangeSelect", cmpState.rangeKey, function(nextKey) {
+        cmpState.rangeKey = nextKey;
+        persistCompareSelectionState();
+        renderCompareGraph();
+      });
+    }
+
+    var activeRows = alphaSorted.filter(function(r) { return Boolean(cmpState.selectedMap[String(r.id)]); });
+    var critThrEarly = Number((payload && payload.criticalThresholdPct) || (cmpState.data && cmpState.data.criticalThresholdPct) || 10);
+    if (trendBox && window.renderHbmGraphLatestTrendHtml) {
+      trendBox.innerHTML = window.renderHbmGraphLatestTrendHtml(
+        activeRows,
+        cmpState.trendUnit,
+        critThrEarly,
+        (cmpState.data && cmpState.data.drainingRatePerWeek) || 0.25,
+        (cmpState.data && cmpState.data.fastDrainRatePerWeek) || 2.0,
+        (cmpState.data && cmpState.data.collectingMinDays) || 3
+      );
+    }
 
     updateCmpParamUrlFields();
 
@@ -3806,37 +4051,8 @@ String getComparePageControllerJs() {
     var critThr = Number(payload.criticalThresholdPct || (cmpState.data && cmpState.data.criticalThresholdPct) || 10);
     var nowSec = Number(payload.nowSec || Math.floor(Date.now() / 1000));
     var seriesMap = payload.series || {};
+    var swapsMap = payload.swaps || {};
 
-    var presets = buildCmpReversedPresets(retDays);
-    if (!presets.some(function(p) { return p.key === cmpState.rangeKey; })) {
-      cmpState.rangeKey = presets[0].key;
-    }
-    updateCmpParamUrlFields();
-    if (pillsBox) {
-      var sig = presets.map(function(p) { return p.key + ":" + p.lbl; }).join("|");
-      if (pillsBox.getAttribute("data-preset-sig") !== sig) {
-        pillsBox.setAttribute("data-preset-sig", sig);
-        pillsBox.innerHTML = presets.map(function(p) {
-          var act = (p.key === cmpState.rangeKey) ? " is-active" : "";
-          return '<button type="button" class="hbm-range-pill' + act + '" data-cmp-range="' + p.key + '">' + esc(p.lbl) + '</button>';
-        }).join("");
-        pillsBox.querySelectorAll("[data-cmp-range]").forEach(function(btn) {
-          btn.addEventListener("click", function(e) {
-            e.preventDefault();
-            e.stopPropagation();
-            cmpState.rangeKey = btn.getAttribute("data-cmp-range");
-            persistCompareSelectionState();
-            renderCompareGraph();
-          });
-        });
-      } else {
-        pillsBox.querySelectorAll("[data-cmp-range]").forEach(function(btn) {
-          btn.classList.toggle("is-active", btn.getAttribute("data-cmp-range") === cmpState.rangeKey);
-        });
-      }
-    }
-
-    var activeRows = alphaSorted.filter(function(r) { return Boolean(cmpState.selectedMap[String(r.id)]); });
     if (activeRows.length === 0) {
       if (cmpState.chartInstance) {
         try { cmpState.chartInstance.destroy(); } catch (e0) {}
@@ -3861,6 +4077,8 @@ String getComparePageControllerJs() {
 
     var activeCmpCurve = String(payload.graphSmoothing || (cmpState.data && cmpState.data.graphSmoothing) || cmpState.curveMode || "smooth");
     cmpState.curveMode = activeCmpCurve;
+    var activeCmpYScale = String(payload.graphYScale || (cmpState.data && cmpState.data.graphYScale) || cmpState.yScaleMode || "adjusted");
+    cmpState.yScaleMode = activeCmpYScale;
     var datasets = activeRows.map(function(r) {
       var col = cmpState.colorById[String(r.id)] || "#007bff";
       var rawPts = sliceSeriesToWindow(seriesMap[String(r.id)], effectiveMinSec, nowSec, r.batteryPct);
@@ -3883,10 +4101,16 @@ String getComparePageControllerJs() {
       };
     });
 
+    var cmpSwapsByDev = {};
+    activeRows.forEach(function(r) {
+      cmpSwapsByDev[String(r.id)] = window.getHbmDeviceSwapsInWindow ? window.getHbmDeviceSwapsInWindow(r, swapsMap, effectiveMinSec, nowSec) : [];
+    });
+    var singleCmpSwaps = (activeRows.length === 1) ? (cmpSwapsByDev[String(activeRows[0].id)] || []) : [];
+
     if (typeof window.Chart !== "function") {
       cv.style.display = "none";
       fb.style.display = "block";
-      renderSvgFallback(fb, datasets, effectiveMinSec, nowSec, lowThr, critThr);
+      renderSvgFallback(fb, datasets, effectiveMinSec, nowSec, lowThr, critThr, singleCmpSwaps, activeCmpYScale);
       return;
     }
 
@@ -3925,6 +4149,9 @@ String getComparePageControllerJs() {
             ctx.fillText(spec[2], area.left + 6, Math.max(area.top + 12, py - 4));
           }
         });
+        if (window.drawHbmSwapAnnotations && singleCmpSwaps.length > 0 && chart.scales && chart.scales.x) {
+          window.drawHbmSwapAnnotations(ctx, chart.scales.x, area, singleCmpSwaps, dark);
+        }
         if (cmpState.hoverX !== null && cmpState.hoverX >= area.left && cmpState.hoverX <= area.right) {
           ctx.beginPath();
           ctx.setLineDash([3, 3]);
@@ -3938,6 +4165,7 @@ String getComparePageControllerJs() {
       }
     };
 
+    var cmpYBounds = window.computeHbmYAxisBounds ? window.computeHbmYAxisBounds(datasets, activeCmpYScale) : { min: 0, max: 100, stepSize: 20 };
     if (window.applyHbmChartFontDefaults) window.applyHbmChartFontDefaults();
     cmpState.chartInstance = new window.Chart(cv.getContext("2d"), {
       type: "line",
@@ -3969,12 +4197,12 @@ String getComparePageControllerJs() {
             }
           },
           y: {
-            min: 0,
-            max: 100,
+            min: cmpYBounds.min,
+            max: cmpYBounds.max,
             grid: { color: gridCol },
             ticks: {
               color: tickCol,
-              stepSize: 20,
+              stepSize: cmpYBounds.stepSize,
               callback: function(val) { return val + "%"; }
             }
           }
@@ -3991,6 +4219,17 @@ String getComparePageControllerJs() {
                 var yv = (context.parsed && context.parsed.y !== undefined) ? context.parsed.y : "--";
                 var lbl = ds.label || "";
                 return (lbl ? (lbl + ": ") : "") + yv + "%";
+              },
+              afterBody: function(items) {
+                if (!items || items.length === 0 || !window.findHbmSwapNearPoint) return [];
+                var notes = [];
+                items.forEach(function(it) {
+                  var ds = it.dataset || {};
+                  var devSwaps = cmpSwapsByDev[String(ds.devId || "")] || [];
+                  var hit = (it.parsed && devSwaps.length > 0) ? window.findHbmSwapNearPoint(devSwaps, it.parsed.x) : null;
+                  if (hit) notes.push((activeRows.length > 1 && ds.shortName ? (ds.shortName + " replaced: ") : "Battery replaced: ") + hit.fromPct + "% -> " + hit.toPct + "%");
+                });
+                return notes;
               }
             }
           }
@@ -4231,8 +4470,87 @@ String getComparePageControllerJs() {
   });
   if (document.body) cmpSpaObs.observe(document.body, { childList: true, subtree: true });
 
+  function isCmpAutoRefreshDeferred() {
+    if (document.hidden) return true;
+    if (document.querySelector(".p-dropdown.p-overlay-open")) return true;
+    var ae = document.activeElement;
+    if (ae && (ae.tagName === "INPUT" || ae.tagName === "SELECT" || ae.tagName === "TEXTAREA")) {
+      var root = document.getElementById("hbmCompareRoot");
+      if (root && root.contains(ae)) return true;
+    }
+    return false;
+  }
+
+  function reloadCompareData() {
+    if (cmpState.isReloading || !BOOT.accessToken) return Promise.resolve(false);
+    cmpState.isReloading = true;
+    var prevKnown = {};
+    cmpState.devices.forEach(function(d) { prevKnown[String(d.id)] = true; });
+    return Promise.all([
+      fetch(apiUrl("/api/bootstrap"), { credentials: "same-origin", cache: "no-store" }).then(function(r) { return isHubSessionRespValid(r, true) ? r.json() : null; }),
+      fetch(apiUrl("/api/history"), { credentials: "same-origin", cache: "no-store" }).then(function(r) { return isHubSessionRespValid(r, true) ? r.json() : null; })
+    ]).then(function(res) {
+      cmpState.isReloading = false;
+      var bootData = res[0], histData = res[1];
+      if (bootData && bootData.ok) {
+        cmpState.data = bootData;
+        if (bootData.trendRateUnit) cmpState.trendUnit = String(bootData.trendRateUnit);
+        cmpState.devices = Array.isArray(bootData.devices) ? bootData.devices : cmpState.devices;
+        cmpState.rooms = Array.isArray(bootData.rooms) ? bootData.rooms : cmpState.rooms;
+        cmpState.deviceTypeCatalog = Array.isArray(bootData.deviceTypeCatalog) ? bootData.deviceTypeCatalog : cmpState.deviceTypeCatalog;
+        alphaSorted = cmpState.devices.slice().sort(function(a, b) { return natCmp(a.name, b.name); });
+        alphaSorted.forEach(function(d, idx) {
+          var idStr = String(d.id);
+          cmpState.colorById[idStr] = CHART_PALETTE[idx % CHART_PALETTE.length];
+          if (!prevKnown[idStr]) cmpState.selectedMap[idStr] = true;
+        });
+      }
+      if (histData && histData.ok) {
+        cmpState.historyCache = histData;
+      }
+      cmpState.lastReloadMs = Date.now();
+      if (!document.getElementById("hbmCompareRoot")) return false;
+      syncCmpDropdownOptions();
+      renderCmpTable();
+      renderCompareGraph();
+      return true;
+    }).catch(function(err) {
+      cmpState.isReloading = false;
+      if (typeof console !== "undefined" && console.warn) console.warn("[Hub Battery Monitor] Compare reload failed:", err);
+      return false;
+    });
+  }
+
+  cmpState.autoRefreshTimer = setInterval(function() {
+    if (!document.getElementById("hbmCompareRoot")) {
+      if (typeof window._rcBatteryCompareSpaCleanup === "function") window._rcBatteryCompareSpaCleanup();
+      return;
+    }
+    if (isCmpAutoRefreshDeferred()) return;
+    reloadCompareData();
+  }, 60000);
+
+  if (window._hbmCmpVisHandler) {
+    document.removeEventListener("visibilitychange", window._hbmCmpVisHandler);
+    window._hbmCmpVisHandler = null;
+  }
+  window._hbmCmpVisHandler = function() {
+    if (!document.hidden && (Date.now() - Number(cmpState.lastReloadMs || 0)) >= 58000 && !isCmpAutoRefreshDeferred()) {
+      reloadCompareData();
+    }
+  };
+  document.addEventListener("visibilitychange", window._hbmCmpVisHandler);
+
   window._rcBatteryCompareSpaCleanup = function() {
     try { cmpSpaObs.disconnect(); } catch (e0) {}
+    if (cmpState.autoRefreshTimer) {
+      clearInterval(cmpState.autoRefreshTimer);
+      cmpState.autoRefreshTimer = null;
+    }
+    if (window._hbmCmpVisHandler) {
+      document.removeEventListener("visibilitychange", window._hbmCmpVisHandler);
+      window._hbmCmpVisHandler = null;
+    }
     if (cmpBackTimer1) { clearTimeout(cmpBackTimer1); cmpBackTimer1 = null; }
     if (cmpBackTimer2) { clearTimeout(cmpBackTimer2); cmpBackTimer2 = null; }
     window._hbmCompareNavigateBack = null;
@@ -4302,15 +4620,18 @@ String getFullscreenEmbedControllerJs() {
   var embState = {
     devices: Array.isArray(snap.devices) ? snap.devices : [],
     deviceIds: Array.isArray(spec.deviceIds) ? spec.deviceIds.map(String) : [],
-    rangeKey: String(spec.rangeKey || "1y"),
+    rangeKey: window.normalizeHbmRangeKey ? window.normalizeHbmRangeKey(spec.rangeKey || "1y") : "1y",
     curveMode: String(spec.curve || snap.graphSmoothing || "smooth"),
+    yScaleMode: String(spec.yScale || snap.graphYScale || "adjusted"),
+    trendUnit: String(snap.trendRateUnit || "week"),
     showThresholds: (spec.showThresholds !== false),
     showTitle: (spec.showTitle !== false),
     hiddenIds: {},
     historyCache: null,
     chartInstance: null,
     hoverX: null,
-    pollTimer: null
+    pollTimer: null,
+    lastReloadMs: Date.now()
   };
 
   function esc(s) { return escapeHtml(s); }
@@ -4369,11 +4690,51 @@ String getFullscreenEmbedControllerJs() {
 
   function renderEmbed() {
     var payload = embState.historyCache;
-    var hdr = el("hbmEmbedHeader"), titleBox = el("hbmEmbedTitle"), pillsBox = el("hbmEmbedRangePills"), legBox = el("hbmEmbedLegend");
+    var hdr = el("hbmEmbedHeader"), titleBox = el("hbmEmbedTitle"), rangeWrap = el("hbmEmbedRangeWrap"), trendBox = el("hbmEmbedLatestTrend"), legBox = el("hbmEmbedLegend");
     var cv = el("hbmEmbedCanvas"), fb = el("hbmEmbedFallback");
     if (!cv || !fb) return;
 
     if (hdr) hdr.style.display = embState.showTitle ? "flex" : "none";
+
+    embState.rangeKey = window.normalizeHbmRangeKey ? window.normalizeHbmRangeKey(embState.rangeKey) : "1y";
+    if (rangeWrap && window.mountOrSyncHbmRangeDropdown) {
+      window.mountOrSyncHbmRangeDropdown(rangeWrap, "hbmEmbedRangeSelect", embState.rangeKey, function(nextKey) {
+        embState.rangeKey = nextKey;
+        var reqD = resolveQueryDaysForEmbedRange(embState.rangeKey);
+        if (Number(embState.historyLoadedDays || 0) < reqD) {
+          fetchHistory(true).then(function() { renderEmbed(); });
+        } else {
+          renderEmbed();
+        }
+      });
+    }
+
+    var targetRows = embState.deviceIds.length > 0
+      ? embState.devices.filter(function(d) { return embState.deviceIds.indexOf(String(d.id)) !== -1; })
+      : embState.devices.slice();
+    if (targetRows.length === 0) targetRows = embState.devices.slice();
+    var visibleTargetRows = targetRows.filter(function(r) { return !embState.hiddenIds[String(r.id)]; });
+
+    if (titleBox) {
+      if (targetRows.length === 1) {
+        var r0 = targetRows[0];
+        titleBox.innerHTML = '<i class="fa-regular fa-chart-line text-primary"></i><span class="font-bold text-base">' + esc(r0.name) + '</span>';
+      } else {
+        titleBox.innerHTML = '<i class="fa-regular fa-chart-line text-primary"></i><span class="font-bold text-base">Battery History Comparison</span>';
+      }
+    }
+
+    var critThrEarly = Number((payload && payload.criticalThresholdPct) || snap.criticalThresholdPct || 10);
+    if (trendBox && window.renderHbmGraphLatestTrendHtml) {
+      trendBox.innerHTML = window.renderHbmGraphLatestTrendHtml(
+        visibleTargetRows.length > 0 ? visibleTargetRows : targetRows,
+        embState.trendUnit,
+        critThrEarly,
+        Number((payload && payload.drainingRatePerWeek) || snap.drainingRatePerWeek || 0.25),
+        Number((payload && payload.fastDrainRatePerWeek) || snap.fastDrainRatePerWeek || 2.0),
+        Number((payload && payload.collectingMinDays) || snap.collectingMinDays || 3)
+      );
+    }
 
     if (!payload || !payload.ok) {
       cv.style.display = "none";
@@ -4389,48 +4750,7 @@ String getFullscreenEmbedControllerJs() {
     var critThr = Number(payload.criticalThresholdPct || snap.criticalThresholdPct || 10);
     var nowSec = Number(payload.nowSec || Math.floor(Date.now() / 1000));
     var seriesMap = payload.series || {};
-
-    var presets = buildReversedPresets(retDays);
-    if (!presets.some(function(p) { return p.key === embState.rangeKey; })) embState.rangeKey = presets[0].key;
-    if (pillsBox) {
-      var sig = presets.map(function(p) { return p.key + ":" + p.lbl; }).join("|");
-      if (pillsBox.getAttribute("data-sig") !== sig) {
-        pillsBox.setAttribute("data-sig", sig);
-        pillsBox.innerHTML = presets.map(function(p) {
-          return '<button type="button" class="hbm-range-pill' + (p.key === embState.rangeKey ? " is-active" : "") + '" data-emb-range="' + p.key + '">' + esc(p.lbl) + '</button>';
-        }).join("");
-        pillsBox.querySelectorAll("[data-emb-range]").forEach(function(btn) {
-          btn.addEventListener("click", function(e) {
-            e.preventDefault(); e.stopPropagation();
-            embState.rangeKey = btn.getAttribute("data-emb-range");
-            var reqD = resolveQueryDaysForEmbedRange(embState.rangeKey);
-            if (Number(embState.historyLoadedDays || 0) < reqD) {
-              fetchHistory(true).then(function() { renderEmbed(); });
-            } else {
-              renderEmbed();
-            }
-          });
-        });
-      } else {
-        pillsBox.querySelectorAll("[data-emb-range]").forEach(function(btn) {
-          btn.classList.toggle("is-active", btn.getAttribute("data-emb-range") === embState.rangeKey);
-        });
-      }
-    }
-
-    var targetRows = embState.deviceIds.length > 0
-      ? embState.devices.filter(function(d) { return embState.deviceIds.indexOf(String(d.id)) !== -1; })
-      : embState.devices.slice();
-    if (targetRows.length === 0) targetRows = embState.devices.slice();
-
-    if (titleBox) {
-      if (targetRows.length === 1) {
-        var r0 = targetRows[0];
-        titleBox.innerHTML = '<i class="fa-regular fa-chart-line text-primary"></i><span class="font-bold text-base">' + esc(r0.name) + '</span>';
-      } else {
-        titleBox.innerHTML = '<i class="fa-regular fa-chart-line text-primary"></i><span class="font-bold text-base">Battery History Comparison</span>';
-      }
-    }
+    var swapsMap = payload.swaps || {};
 
     var winSec = resolveWindowSec(embState.rangeKey, retDays);
     var minDataSec = nowSec;
@@ -4494,14 +4814,23 @@ String getFullscreenEmbedControllerJs() {
     var gridCol = dark ? "rgba(255,255,255,0.09)" : "rgba(0,0,0,0.08)";
     var tickCol = dark ? "#9ca3af" : "#6c757d";
 
+    var embSwapsByDev = {};
+    targetRows.forEach(function(r) {
+      embSwapsByDev[String(r.id)] = window.getHbmDeviceSwapsInWindow ? window.getHbmDeviceSwapsInWindow(r, swapsMap, effMinSec, nowSec) : [];
+    });
+    var singleEmbSwaps = (visibleTargetRows.length === 1) ? (embSwapsByDev[String(visibleTargetRows[0].id)] || []) : [];
+
     var embDsById = {};
     datasets.forEach(function(ds) { embDsById[String(ds.devId)] = ds; });
-    var embFc = (targetRows.length === 1 && window.buildHbmForecastDatasets)
-      ? window.buildHbmForecastDatasets(targetRows, embDsById, effMinSec, nowSec, critThr, dark)
+    var embFc = (visibleTargetRows.length === 1 && window.buildHbmForecastDatasets)
+      ? window.buildHbmForecastDatasets(visibleTargetRows, embDsById, effMinSec, nowSec, critThr, dark)
       : { maxXSec: nowSec, forecasts: [] };
     var maxEmbXSec = embFc.maxXSec || nowSec;
     spanSec = Math.max(3600, maxEmbXSec - effMinSec);
     var allEmbDatasets = datasets.concat(embFc.forecasts || []);
+    var embYScale = String(spec.yScale || (payload && payload.graphYScale) || snap.graphYScale || embState.yScaleMode || "adjusted");
+    embState.yScaleMode = embYScale;
+    var embYBounds = window.computeHbmYAxisBounds ? window.computeHbmYAxisBounds(allEmbDatasets, embYScale) : { min: 0, max: 100, stepSize: 20 };
 
     var thrPlugin = {
       id: "hbmEmbThr",
@@ -4530,6 +4859,9 @@ String getFullscreenEmbedControllerJs() {
             }
           });
         }
+        if (window.drawHbmSwapAnnotations && singleEmbSwaps.length > 0 && xScale) {
+          window.drawHbmSwapAnnotations(ctx, xScale, area, singleEmbSwaps, dark);
+        }
         if (embState.hoverX !== null && embState.hoverX >= area.left && embState.hoverX <= area.right) {
           ctx.beginPath(); ctx.setLineDash([3, 3]); ctx.strokeStyle = dark ? "rgba(255,255,255,0.28)" : "rgba(0,0,0,0.22)";
           ctx.moveTo(embState.hoverX, area.top); ctx.lineTo(embState.hoverX, area.bottom); ctx.stroke();
@@ -4555,7 +4887,7 @@ String getFullscreenEmbedControllerJs() {
         },
         scales: {
           x: { type: "linear", min: effMinSec, max: maxEmbXSec, grid: { color: gridCol }, ticks: { color: tickCol, maxTicksLimit: 8, callback: function(v) { return formatAxisTs(v, spanSec); } } },
-          y: { min: 0, max: 100, grid: { color: gridCol }, ticks: { color: tickCol, stepSize: 20, callback: function(v) { return v + "%"; } } }
+          y: { min: embYBounds.min, max: embYBounds.max, grid: { color: gridCol }, ticks: { color: tickCol, stepSize: embYBounds.stepSize, callback: function(v) { return v + "%"; } } }
         },
         plugins: {
           legend: { display: false },
@@ -4569,6 +4901,18 @@ String getFullscreenEmbedControllerJs() {
                   return (ds.shortName ? (ds.shortName + " Forecast: ") : "Forecast: ") + yv + "% (Est. Critical " + ds.critThr + "% in ~" + embDays + (embDays === 1 ? " day)" : " days)");
                 }
                 return (ds.label ? (ds.label + ": ") : "") + yv + "%";
+              },
+              afterBody: function(items) {
+                if (!items || items.length === 0 || !window.findHbmSwapNearPoint) return [];
+                var notes = [];
+                items.forEach(function(it) {
+                  var ds = it.dataset || {};
+                  if (ds.isForecast) return;
+                  var devSwaps = embSwapsByDev[String(ds.devId || "")] || [];
+                  var hit = (it.parsed && devSwaps.length > 0) ? window.findHbmSwapNearPoint(devSwaps, it.parsed.x) : null;
+                  if (hit) notes.push((visibleTargetRows.length > 1 && ds.shortName ? (ds.shortName + " replaced: ") : "Battery replaced: ") + hit.fromPct + "% -> " + hit.toPct + "%");
+                });
+                return notes;
               }
             }
           }
@@ -4582,17 +4926,38 @@ String getFullscreenEmbedControllerJs() {
     renderEmbed();
   });
 
+  function pollEmbedLive() {
+    if (document.hidden || document.querySelector(".p-dropdown.p-overlay-open")) return;
+    Promise.all([
+      fetch(apiUrl("/api/bootstrap"), { credentials: "same-origin", cache: "no-store" }).then(function(r) { return (r && r.ok && (!r.redirected || !r.url || r.url.indexOf("/login") === -1)) ? r.json() : null; }).catch(function() { return null; }),
+      fetchHistory(true)
+    ]).then(function(res) {
+      var bootD = res[0], histD = res[1];
+      if (bootD && bootD.ok) {
+        snap = bootD;
+        if (Array.isArray(bootD.devices)) embState.devices = bootD.devices;
+        if (bootD.trendRateUnit) embState.trendUnit = String(bootD.trendRateUnit);
+      }
+      embState.lastReloadMs = Date.now();
+      if ((bootD && bootD.ok) || (histD && histD.ok)) renderEmbed();
+    });
+  }
+
   embState.pollTimer = setInterval(function() {
     if (!document.getElementById("chartsContainer")) {
       if (embState.pollTimer) { clearInterval(embState.pollTimer); embState.pollTimer = null; }
       return;
     }
-    if (document.hidden) return;
-    fetchHistory(true).then(function(d) { if (d && d.ok) renderEmbed(); });
+    pollEmbedLive();
   }, 60000);
+  var embVisFn = function() {
+    if (!document.hidden && (Date.now() - Number(embState.lastReloadMs || 0)) >= 58000) pollEmbedLive();
+  };
+  document.addEventListener("visibilitychange", embVisFn);
   var cleanupFn = function() {
     window.removeEventListener("pagehide", cleanupFn);
     window.removeEventListener("beforeunload", cleanupFn);
+    document.removeEventListener("visibilitychange", embVisFn);
     if (embState.pollTimer) {
       clearInterval(embState.pollTimer);
       embState.pollTimer = null;

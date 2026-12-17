@@ -31,6 +31,31 @@ Integer getStaleThresholdHours() {
     return Math.max(1, Math.min(720, v))
 }
 
+Integer getReplacementBadgeDays() {
+    Integer v = parseIntOrNull(settings?.replacementBadgeDays)
+    if (v == null) v = DEFAULT_REPLACEMENT_BADGE_DAYS
+    return Math.max(0, Math.min(30, v))
+}
+
+Integer getReplacementJumpPct() {
+    Integer v = parseIntOrNull(settings?.replacementJumpPct)
+    if (v == null) v = DEFAULT_REPLACEMENT_JUMP_PCT
+    return Math.max(5, Math.min(80, v))
+}
+
+Integer getLowLevelReplacementJumpPct() {
+    int stdJump = getReplacementJumpPct()
+    Integer v = parseIntOrNull(settings?.lowLevelReplacementJumpPct)
+    if (v == null) v = DEFAULT_LOW_REPLACEMENT_JUMP_PCT
+    return Math.max(3, Math.min(Math.min(50, stdJump), v))
+}
+
+Integer getCollectingMinDays() {
+    Integer v = parseIntOrNull(settings?.collectingMinDays)
+    if (v == null) v = DEFAULT_COLLECTING_MIN_DAYS
+    return Math.max(2, Math.min(14, v))
+}
+
 Integer getHistoryRetentionDays() {
     Integer v = parseIntOrNull(settings?.historyRetentionDays)
     if (v == null) v = DEFAULT_HISTORY_RETENTION_DAYS
@@ -44,6 +69,17 @@ String normalizeGraphSmoothingMode(def rawMode, String fallbackMode = "smooth") 
 
 String getGraphSmoothingSetting() {
     return normalizeGraphSmoothingMode(settings?.graphSmoothing, "smooth")
+}
+
+String normalizeGraphYScaleMode(def rawMode, String fallbackMode = "adjusted") {
+    String s = (rawMode ?: "").toString().trim().toLowerCase()
+    if (s in ["full", "0-100", "0_100"]) return "full"
+    if (s in ["adjusted", "auto", "10", "pm10"]) return "adjusted"
+    return (fallbackMode in ["full", "adjusted"]) ? fallbackMode : "adjusted"
+}
+
+String getGraphYScaleSetting() {
+    return normalizeGraphYScaleMode(settings?.graphYScale, "adjusted")
 }
 
 String getTrendRateUnitSetting() {
@@ -67,10 +103,24 @@ Double getDrainingRatePerWeek() {
 }
 
 void syncTrendRateThresholdSettings() {
+    int low = getLowThresholdPct()
+    int crit = getCriticalThresholdPct()
+    int stale = getStaleThresholdHours()
+    int replDays = getReplacementBadgeDays()
+    int replJump = getReplacementJumpPct()
+    int lowReplJump = getLowLevelReplacementJumpPct()
     double fast = getFastDrainRatePerWeek()
     double boundary = getDrainingRatePerWeek()
+    int collectDays = getCollectingMinDays()
+    app.updateSetting("lowThresholdPct", [value: low, type: "number"])
+    app.updateSetting("criticalThresholdPct", [value: crit, type: "number"])
+    app.updateSetting("staleHours", [value: stale, type: "number"])
+    app.updateSetting("replacementBadgeDays", [value: replDays, type: "number"])
+    app.updateSetting("replacementJumpPct", [value: replJump, type: "number"])
+    app.updateSetting("lowLevelReplacementJumpPct", [value: lowReplJump, type: "number"])
     app.updateSetting("fastDrainRatePerWeek", [value: fast, type: "decimal"])
     app.updateSetting("drainingRatePerWeek", [value: boundary, type: "decimal"])
+    app.updateSetting("collectingMinDays", [value: collectDays, type: "number"])
     try { app.removeSetting("stableMaxRatePerWeek") } catch (Exception ignored) {}
     state?.remove("lastSyncedDrainingBoundary")
 }
@@ -99,6 +149,19 @@ Boolean isIncludeStaleInSummary() {
 
 Boolean isSkipSummaryWhenAllHealthy() {
     return (settings?.skipSummaryWhenAllHealthy != false)
+}
+
+Boolean isExcludeDisabledDevicesEnabled() {
+    return (settings?.excludeDisabledDevices != false)
+}
+
+Boolean isHubitatDeviceDisabled(def dev) {
+    if (dev == null) return false
+    try {
+        return (dev.isDisabled() == true)
+    } catch (Exception ignored) {
+        return false
+    }
 }
 
 Boolean isNotifyDevicesConfigured() {
@@ -181,10 +244,13 @@ List<Object> getAllPoolBatteryDevicesSorted() {
 
 List<Object> getMonitoredBatteryDevicesSorted() {
     Set<String> excludedIds = getExcludedDeviceIdSet()
-    if (excludedIds.isEmpty()) return getAllPoolBatteryDevicesSorted()
+    boolean exclDisabled = isExcludeDisabledDevicesEnabled()
+    if (excludedIds.isEmpty() && !exclDisabled) return getAllPoolBatteryDevicesSorted()
     return getAllPoolBatteryDevicesSorted().findAll { def d ->
         String id = d?.id?.toString()?.trim()
-        return (id && !excludedIds.contains(id))
+        if (!id || excludedIds.contains(id)) return false
+        if (exclDisabled && isHubitatDeviceDisabled(d)) return false
+        return true
     }
 }
 
@@ -220,14 +286,122 @@ void pruneOrphanedDeviceState() {
     }
     if (state.criticalAlertedIds instanceof Map) {
         Set<String> excludedIds = getExcludedDeviceIdSet()
+        boolean exclDisabled = isExcludeDisabledDevicesEnabled()
+        Set<String> disabledPoolIds = new LinkedHashSet<String>()
+        if (exclDisabled) {
+            for (def d : getAllPoolBatteryDevicesSorted()) {
+                String did = d?.id?.toString()?.trim()
+                if (did && isHubitatDeviceDisabled(d)) disabledPoolIds.add(did)
+            }
+        }
         Map critMap = (Map) state.criticalAlertedIds
-        List<String> orphanCrit = critMap.keySet().collect { it.toString() }.findAll { String k -> !validPoolIds.contains(k) || excludedIds.contains(k) }
+        List<String> orphanCrit = critMap.keySet().collect { it.toString() }.findAll { String k -> !validPoolIds.contains(k) || excludedIds.contains(k) || disabledPoolIds.contains(k) }
         orphanCrit.each { String k -> critMap.remove(k) }
         if (critMap.size() > MAX_DEVICE_META_ENTRIES) {
             List<String> extraCrit = new ArrayList<String>(critMap.keySet().collect { it.toString() }).subList(MAX_DEVICE_META_ENTRIES, critMap.size())
             extraCrit.each { String k -> critMap.remove(k) }
         }
     }
+    if (state.prevCycleRates instanceof Map) {
+        Map prevMap = (Map) state.prevCycleRates
+        List<String> orphanPrev = prevMap.keySet().collect { it.toString() }.findAll { String k -> !validPoolIds.contains(k) }
+        orphanPrev.each { String k -> prevMap.remove(k) }
+        if (prevMap.size() > MAX_DEVICE_META_ENTRIES) {
+            List<String> extraPrev = new ArrayList<String>(prevMap.keySet().collect { it.toString() }).subList(MAX_DEVICE_META_ENTRIES, prevMap.size())
+            extraPrev.each { String k -> prevMap.remove(k) }
+        }
+    }
+    if (state.lastReplacedInfo instanceof Map) {
+        Map replMap = (Map) state.lastReplacedInfo
+        List<String> orphanRepl = replMap.keySet().collect { it.toString() }.findAll { String k -> !validPoolIds.contains(k) }
+        orphanRepl.each { String k -> replMap.remove(k) }
+        if (replMap.size() > MAX_DEVICE_META_ENTRIES) {
+            List<String> extraRepl = new ArrayList<String>(replMap.keySet().collect { it.toString() }).subList(MAX_DEVICE_META_ENTRIES, replMap.size())
+            extraRepl.each { String k -> replMap.remove(k) }
+        }
+    }
+}
+
+Boolean isBatteryReplacementJump(long prevVal, long newVal) {
+    long delta = newVal - prevVal
+    long stdJump = (long) getReplacementJumpPct()
+    long lowJump = (long) getLowLevelReplacementJumpPct()
+    if (delta >= stdJump) return true
+    if (prevVal <= 15L && delta >= lowJump) return true
+    return false
+}
+
+Boolean isTwoStepBatteryReplacementJump(long prev2Val, long newVal) {
+    long delta2 = newVal - prev2Val
+    long stdJump2 = Math.min(85L, (long) getReplacementJumpPct() + 5L)
+    long lowJump2 = Math.min(60L, (long) getLowLevelReplacementJumpPct() + 2L)
+    if (delta2 >= stdJump2) return true
+    if (prev2Val <= 15L && delta2 >= lowJump2) return true
+    return false
+}
+
+List<List<Long>> extractBatterySwapsFromSeries(List<List<Long>> rawPts, Integer currentPct, long nowSec) {
+    List<List<Long>> swaps = new ArrayList<List<Long>>()
+    int rawSz = (rawPts != null) ? rawPts.size() : 0
+    if (rawSz == 0) return swaps
+
+    List<List<Long>> work = new ArrayList<List<Long>>(rawSz + 1)
+    for (int i = 0; i < rawSz; i++) {
+        List<Long> p = rawPts.get(i)
+        if (p != null && p.size() >= 2) {
+            long ep = (p[0] as Number).longValue()
+            if (ep <= nowSec + 120L) {
+                work.add([ep, Math.max(0L, Math.min(100L, (p[1] as Number).longValue()))])
+            }
+        }
+    }
+    if (currentPct != null && !work.isEmpty()) {
+        long curClamped = (long) Math.max(0, Math.min(100, currentPct))
+        List<Long> tail = work.get(work.size() - 1)
+        if ((nowSec - (tail[0] as Long)) > 60L || (tail[1] as Long) != curClamped) {
+            work.add([nowSec, curClamped])
+        }
+    }
+
+    int wSz = work.size()
+    for (int i = 1; i < wSz; i++) {
+        long ep = (work.get(i)[0] as Long)
+        long val = (work.get(i)[1] as Long)
+        long prevEp = (work.get(i - 1)[0] as Long)
+        long prevVal = (work.get(i - 1)[1] as Long)
+
+        if (!swaps.isEmpty()) {
+            List<Long> lastSwap = swaps.get(swaps.size() - 1)
+            long lastSwapEp = (lastSwap[0] as Long)
+            long lastSwapTo = (lastSwap[2] as Long)
+            if ((ep - lastSwapEp) >= 0L && (ep - lastSwapEp) <= 21600L && val > lastSwapTo) {
+                lastSwap.set(2, val)
+                continue
+            }
+        }
+
+        boolean matched1 = isBatteryReplacementJump(prevVal, val)
+        long fromVal = prevVal
+        boolean matched2 = false
+        if (!matched1 && i >= 2) {
+            long prev2Ep = (work.get(i - 2)[0] as Long)
+            long prev2Val = (work.get(i - 2)[1] as Long)
+            boolean prevWasAlreadySwap = (!swaps.isEmpty() && Math.abs((swaps.get(swaps.size() - 1)[0] as Long) - prevEp) <= 3600L)
+            if (!prevWasAlreadySwap && (ep - prev2Ep) <= 129600L && val > prevVal && prevVal >= prev2Val && isTwoStepBatteryReplacementJump(prev2Val, val)) {
+                matched2 = true
+                fromVal = prev2Val
+            }
+        }
+
+        if (matched1 || matched2) {
+            swaps.add([ep, fromVal, val])
+        }
+    }
+
+    if (swaps.size() > MAX_SWAP_EVENTS_PER_DEVICE) {
+        return new ArrayList<List<Long>>(swaps.subList(swaps.size() - MAX_SWAP_EVENTS_PER_DEVICE, swaps.size()))
+    }
+    return swaps
 }
 
 // ============================================================================
@@ -484,6 +658,10 @@ void batteryEventHandler(def evt) {
         String devId = evt?.deviceId?.toString()?.trim()
         if (!devId) return
         if (getExcludedDeviceIdSet().contains(devId)) return
+        if (isExcludeDisabledDevicesEnabled()) {
+            def checkDev = evt?.device ?: getAllPoolBatteryDevicesSorted().find { it?.id?.toString() == devId }
+            if (isHubitatDeviceDisabled(checkDev)) return
+        }
 
         Integer pct = parseIntOrNull(evt?.value)
         if (pct == null) return
@@ -736,15 +914,35 @@ Map saveDeviceBatteryMetadata(Map body) {
 
 String formatRelativeDuration(long ageMs) {
     if (ageMs < 0L) ageMs = 0L
-    long mins = (long) Math.floor(ageMs / 60000.0d)
-    if (mins < 1L) return "Just now"
-    if (mins < 60L) return "${mins}m ago"
-    long hrs = (long) Math.floor(mins / 60.0d)
-    long remMins = mins % 60L
-    if (hrs < 24L) return (remMins > 0L && hrs < 6L) ? "${hrs}h ${remMins}m ago" : "${hrs}h ago"
-    long days = (long) Math.floor(hrs / 24.0d)
-    long remHrs = hrs % 24L
-    return (remHrs > 0L && days < 14L) ? "${days}d ${remHrs}h ago" : "${days}d ago"
+    double minsExact = (double) ageMs / 60000.0d
+    long mins = Math.max(1L, (long) Math.round(minsExact))
+    if (mins < 60L) {
+        return "${mins} ${mins == 1L ? 'minute' : 'minutes'} ago"
+    }
+    double hrsExact = (double) ageMs / 3600000.0d
+    long hrs = Math.max(1L, (long) Math.round(hrsExact))
+    if (hrs < 24L) {
+        return "${hrs} ${hrs == 1L ? 'hour' : 'hours'} ago"
+    }
+    double daysExact = hrsExact / 24.0d
+    long days = Math.max(1L, (long) Math.round(daysExact))
+    if (days < 7L) {
+        return "${days} ${days == 1L ? 'day' : 'days'} ago"
+    }
+    if (daysExact < 30.4375d) {
+        long wks = Math.max(1L, (long) Math.round(daysExact / 7.0d))
+        if (wks < 5L) {
+            return "${wks} ${wks == 1L ? 'week' : 'weeks'} ago"
+        }
+    }
+    if (daysExact < 365.25d) {
+        long mos = Math.max(1L, (long) Math.round(daysExact / 30.4375d))
+        if (mos < 12L) {
+            return "${mos} ${mos == 1L ? 'month' : 'months'} ago"
+        }
+    }
+    long yrs = Math.max(1L, (long) Math.round(daysExact / 365.25d))
+    return "${yrs} ${yrs == 1L ? 'year' : 'years'} ago"
 }
 
 Map resolveDeviceActivityAndHealth(def dev) {
@@ -795,6 +993,10 @@ Map evaluateAllMonitoredDevices(Boolean includeTrendsAndSparklines = true) {
     Integer staleHrs = getStaleThresholdHours()
     double fastRateWk = getFastDrainRatePerWeek()
     double drainRateWk = getDrainingRatePerWeek()
+    int replBadgeDays = getReplacementBadgeDays()
+    int replJumpPct = getReplacementJumpPct()
+    int lowReplJumpPct = getLowLevelReplacementJumpPct()
+    int collectMinDays = getCollectingMinDays()
     long staleLimitMs = (long) staleHrs * 3600000L
     long nowMs = now()
     long nowEpochSec = nowMs.intdiv(1000L)
@@ -802,11 +1004,25 @@ Map evaluateAllMonitoredDevices(Boolean includeTrendsAndSparklines = true) {
     TimeZone tz = location?.timeZone ?: TimeZone.getDefault()
 
     List<Object> allPool = getAllPoolBatteryDevicesSorted()
-    Set<String> excludedIds = getExcludedDeviceIdSet()
-    List<Object> monitored = excludedIds.isEmpty() ? allPool : allPool.findAll { def d ->
+    Set<String> manualExcludedIds = getExcludedDeviceIdSet()
+    boolean exclDisabled = isExcludeDisabledDevicesEnabled()
+    int manualPoolExcludedCnt = 0
+    int disabledOnlyExcludedCnt = 0
+    List<Object> monitored = new ArrayList<Object>(allPool.size())
+    for (def d : allPool) {
         String did = d?.id?.toString()?.trim()
-        return (did && !excludedIds.contains(did))
+        if (!did) continue
+        if (manualExcludedIds.contains(did)) {
+            manualPoolExcludedCnt++
+            continue
+        }
+        if (exclDisabled && isHubitatDeviceDisabled(d)) {
+            disabledOnlyExcludedCnt++
+            continue
+        }
+        monitored.add(d)
     }
+    int totalExcludedCnt = Math.max(manualExcludedIds.size(), manualPoolExcludedCnt) + disabledOnlyExcludedCnt
     Map historyStore = includeTrendsAndSparklines ? ensureBatteryHistoryInitialized(monitored) : getOrLoadHistoryCacheMap()
     Map<String, List> historySeriesMap = (historyStore?.series instanceof Map) ? (Map<String, List>) historyStore.series : [:]
     if (!(historyStore?.trendMemo instanceof Map)) historyStore.trendMemo = new LinkedHashMap<String, Map>()
@@ -822,7 +1038,10 @@ Map evaluateAllMonitoredDevices(Boolean includeTrendsAndSparklines = true) {
     int staleCnt = 0
     int attentionCnt = 0
     int unknownCnt = 0
+    int replacedCnt = 0
     int untypedNeedCnt = 0
+    long replacementWindowMs = (long) replBadgeDays * 86400000L
+    Map storedReplacedMap = (state?.lastReplacedInfo instanceof Map) ? (Map) state.lastReplacedInfo : [:]
 
     List<Map> rows = new ArrayList<Map>(monitored.size())
     for (def dev : monitored) {
@@ -914,66 +1133,137 @@ Map evaluateAllMonitoredDevices(Boolean includeTrendsAndSparklines = true) {
         String autoDevType
         String devTypeIcon
         List<List<Long>> sparkPts = []
+        List<List<Long>> swapPts = []
         Map trendInfo
         if (includeTrendsAndSparklines) {
-            String memoSig = "${driverName}:${histSize}:${lastHistEp}:${lastHistVal}:${pct}:${critThr}:${fastRateWk}:${drainRateWk}:${hourBucket}"
+            String memoSig = "${driverName}:${histSize}:${lastHistEp}:${lastHistVal}:${pct}:${critThr}:${fastRateWk}:${drainRateWk}:${replJumpPct}:${lowReplJumpPct}:${collectMinDays}:${hourBucket}"
             Map memoHit = trendMemoMap.get(id)
-            if (memoHit != null && memoHit.sig == memoSig) {
+            if (memoHit != null && memoHit.sig == memoSig && memoHit.swapPts != null) {
                 autoDevType = (String) memoHit.autoDevType
                 devTypeIcon = (String) memoHit.devTypeIcon
                 sparkPts = (List<List<Long>>) memoHit.sparkPts
+                swapPts = (List<List<Long>>) memoHit.swapPts
                 trendInfo = (Map) memoHit.trendInfo
             } else {
                 autoDevType = detectDefaultDeviceType(dev)
                 devTypeIcon = lookupDeviceTypeIcon(autoDevType)
                 sparkPts = buildCompactSparklinePoints(devHist, sparkCutoffSec, pct, nowEpochSec)
-                trendInfo = computeDeviceBatteryTrend(devHist, pct, critThr, nowEpochSec, tz, fastRateWk, drainRateWk)
+                swapPts = extractBatterySwapsFromSeries(devHist, pct, nowEpochSec)
+                trendInfo = computeDeviceBatteryTrend(devHist, pct, critThr, nowEpochSec, tz, fastRateWk, drainRateWk, collectMinDays)
                 trendMemoMap.put(id, [
                     sig        : memoSig,
                     autoDevType: autoDevType,
                     devTypeIcon: devTypeIcon,
                     sparkPts   : sparkPts,
+                    swapPts    : swapPts,
                     trendInfo  : trendInfo
                 ])
             }
         } else {
             autoDevType = detectDefaultDeviceType(dev)
             devTypeIcon = lookupDeviceTypeIcon(autoDevType)
-            trendInfo = [trendState: "collecting", trendSeverity: 0, drainPerDay: 0.0d, daysToCritical: null, trendSpanDays: 0.0d]
+            swapPts = extractBatterySwapsFromSeries(devHist, pct, nowEpochSec)
+            trendInfo = [
+                trendState          : "collecting",
+                trendSeverity       : 0,
+                drainPerDay         : 0.0d,
+                daysToCritical      : null,
+                trendSpanDays       : 0.0d,
+                fullCycleSpanDays   : 0.0d,
+                fullCycleDropPct    : 0.0d,
+                fullCycleDrainPerDay: 0.0d,
+                histPrevCycleRate   : null
+            ]
         }
+
+        Long lastReplacedMs = null
+        Integer replacedFromPct = null
+        Integer replacedToPct = null
+        if (!swapPts.isEmpty()) {
+            List<Long> latestHistSwap = swapPts.get(swapPts.size() - 1)
+            lastReplacedMs = ((latestHistSwap[0] as Long) * 1000L)
+            replacedFromPct = (latestHistSwap[1] as Long).intValue()
+            replacedToPct = (latestHistSwap[2] as Long).intValue()
+        }
+        def storedRepl = storedReplacedMap.get(id)
+        if (storedRepl instanceof Map && storedRepl.ts instanceof Number) {
+            long sMs = ((Number) storedRepl.ts).longValue()
+            int sFrom = (storedRepl.fromPct instanceof Number) ? ((Number) storedRepl.fromPct).intValue() : (replacedFromPct ?: 0)
+            int sTo = (storedRepl.toPct instanceof Number) ? ((Number) storedRepl.toPct).intValue() : (replacedToPct ?: (pct ?: 100))
+            if (lastReplacedMs == null || sMs > lastReplacedMs + 21600000L) {
+                lastReplacedMs = sMs
+                replacedFromPct = sFrom
+                replacedToPct = sTo
+                long sEp = Math.max(1L, (long) (sMs / 1000L))
+                swapPts = new ArrayList<List<Long>>(swapPts)
+                swapPts.add([sEp, (long) sFrom, (long) sTo])
+            } else if (Math.abs(sMs - lastReplacedMs) <= 21600000L) {
+                if (replacedFromPct == null || sFrom < replacedFromPct) replacedFromPct = sFrom
+                if (replacedToPct == null || sTo > replacedToPct) replacedToPct = sTo
+            }
+        }
+        boolean isRecentlyReplaced = (replBadgeDays > 0 && lastReplacedMs != null && (nowMs - lastReplacedMs) >= -120000L && (nowMs - lastReplacedMs) <= replacementWindowMs)
+        String lastReplacedText = (lastReplacedMs != null) ? new Date(lastReplacedMs).format("yyyy-MM-dd HH:mm", tz) : null
+        String lastReplacedRel = (lastReplacedMs != null) ? formatRelativeDuration(Math.max(0L, nowMs - lastReplacedMs)) : null
+        if (isRecentlyReplaced) {
+            replacedCnt++
+            statusLabel = "${statusLabel} · New"
+        }
+
         Map rowMap = [
-            id              : id,
-            name            : name,
-            room            : room,
-            driver          : driverName,
-            deviceType      : autoDevType,
-            deviceTypeIcon  : devTypeIcon,
-            batteryPct      : pct,
-            status          : statusKey,
-            statusLabel     : statusLabel,
-            statusSeverity  : statusSeverity,
-            isCritical      : isCrit,
-            isLow           : isLow,
-            isStale         : isStale,
-            isOffline       : isDriverOffline,
-            isUnknown       : isUnknown,
-            needsAttention  : (isCrit || isLow || isStale),
-            needsBattery    : (isCrit || isLow),
-            lastActivityMs  : lastActMs,
-            lastActivityText: lastActFormatted,
-            lastActivityRel : lastActRel,
-            sparkline       : sparkPts,
-            historyCount    : devHist.size(),
-            trendState      : trendInfo.trendState,
-            trendSeverity   : trendInfo.trendSeverity,
-            drainPerDay     : trendInfo.drainPerDay,
-            daysToCritical  : trendInfo.daysToCritical,
-            trendSpanDays   : trendInfo.trendSpanDays
+            id                  : id,
+            name                : name,
+            room                : room,
+            driver              : driverName,
+            deviceType          : autoDevType,
+            deviceTypeIcon      : devTypeIcon,
+            batteryPct          : pct,
+            status              : statusKey,
+            statusLabel         : statusLabel,
+            statusSeverity      : statusSeverity,
+            isCritical          : isCrit,
+            isLow               : isLow,
+            isStale             : isStale,
+            isOffline           : isDriverOffline,
+            isUnknown           : isUnknown,
+            isRecentlyReplaced  : isRecentlyReplaced,
+            lastReplacedMs      : lastReplacedMs,
+            lastReplacedText    : lastReplacedText,
+            lastReplacedRel     : lastReplacedRel,
+            replacedFromPct     : replacedFromPct,
+            replacedToPct       : replacedToPct,
+            swapEvents          : swapPts,
+            needsAttention      : (isCrit || isLow || isStale),
+            needsBattery        : (isCrit || isLow),
+            lastActivityMs      : lastActMs,
+            lastActivityText    : lastActFormatted,
+            lastActivityRel     : lastActRel,
+            sparkline           : sparkPts,
+            historyCount        : devHist.size(),
+            trendState          : trendInfo.trendState,
+            trendSeverity       : trendInfo.trendSeverity,
+            drainPerDay         : trendInfo.drainPerDay,
+            daysToCritical      : trendInfo.daysToCritical,
+            trendSpanDays       : trendInfo.trendSpanDays,
+            fullCycleSpanDays   : trendInfo.fullCycleSpanDays,
+            fullCycleDropPct    : trendInfo.fullCycleDropPct,
+            fullCycleDrainPerDay: trendInfo.fullCycleDrainPerDay,
+            histPrevCycleRate   : trendInfo.histPrevCycleRate
         ]
         if (FEATURE_SHOW_BATTERY_TYPE) {
             rowMap.batteryType = bType
         }
         rows.add(rowMap)
+    }
+
+    if (includeTrendsAndSparklines) {
+        applyStableLifetimeEstimates(rows, critThr, fastRateWk, drainRateWk)
+    }
+    for (Map cleanRow : rows) {
+        cleanRow.remove("fullCycleSpanDays")
+        cleanRow.remove("fullCycleDropPct")
+        cleanRow.remove("fullCycleDrainPerDay")
+        cleanRow.remove("histPrevCycleRate")
     }
 
     List<String> sortedRooms = new ArrayList<String>(roomSet)
@@ -983,16 +1273,24 @@ Map evaluateAllMonitoredDevices(Boolean includeTrendsAndSparklines = true) {
         ok                  : true,
         generatedAt         : nowMs,
         showBatteryType     : FEATURE_SHOW_BATTERY_TYPE,
-        lowThresholdPct     : lowThr,
-        criticalThresholdPct: critThr,
-        staleHours          : staleHrs,
-        historyRetentionDays: getHistoryRetentionDays(),
-        graphSmoothing      : getGraphSmoothingSetting(),
-        trendRateUnit       : getTrendRateUnitSetting(),
-        fastDrainRatePerWeek: fastRateWk,
-        drainingRatePerWeek : drainRateWk,
-        excludedCount       : excludedIds.size(),
-        poolCount           : allPool.size(),
+        lowThresholdPct           : lowThr,
+        criticalThresholdPct      : critThr,
+        staleHours                : staleHrs,
+        replacementBadgeDays      : replBadgeDays,
+        replacementJumpPct        : replJumpPct,
+        lowLevelReplacementJumpPct: lowReplJumpPct,
+        historyRetentionDays      : getHistoryRetentionDays(),
+        graphSmoothing            : getGraphSmoothingSetting(),
+        graphYScale               : getGraphYScaleSetting(),
+        trendRateUnit             : getTrendRateUnitSetting(),
+        fastDrainRatePerWeek      : fastRateWk,
+        drainingRatePerWeek       : drainRateWk,
+        collectingMinDays         : collectMinDays,
+        excludeDisabledDevices    : exclDisabled,
+        excludedCount         : totalExcludedCnt,
+        manualExcludedCount   : Math.max(manualExcludedIds.size(), manualPoolExcludedCnt),
+        disabledExcludedCount : disabledOnlyExcludedCnt,
+        poolCount             : allPool.size(),
         poolIds             : allPool.collect { it?.id?.toString()?.trim() ?: "" }.findAll { it }.sort(),
         notifyDeviceCount   : getNotificationDeviceList().size(),
         scheduledSummaryOn  : isScheduledSummaryEnabled(),
@@ -1009,6 +1307,7 @@ Map evaluateAllMonitoredDevices(Boolean includeTrendsAndSparklines = true) {
             low      : lowCnt,
             stale    : staleCnt,
             unknown  : unknownCnt,
+            replaced : replacedCnt,
             rooms    : sortedRooms.size()
         ],
         rooms               : sortedRooms,
@@ -1214,7 +1513,7 @@ private void appendPointIntoSeriesList(List<List<Long>> pts, long epSec, int cla
     long lastBucket = Math.max(1L, lastEp.intdiv(3600L) * 3600L)
 
     if (bucketSec == lastBucket) {
-        if ((valL - lastVal) >= 25L) {
+        if (isBatteryReplacementJump(lastVal, valL)) {
             if (lastEp > bucketSec) lastPt.set(0, bucketSec)
             long jumpSec = Math.min(bucketSec + 3599L, Math.max(bucketSec + 1L, rawSec))
             pts.add([jumpSec, valL])
@@ -1229,7 +1528,7 @@ private void appendPointIntoSeriesList(List<List<Long>> pts, long epSec, int cla
             long curVal = (pts.get(i)[1] as Long)
             long curBucket = Math.max(1L, curEp.intdiv(3600L) * 3600L)
             if (curBucket == bucketSec) {
-                if (Math.abs(valL - curVal) >= 25L) {
+                if (isBatteryReplacementJump(curVal, valL) || isBatteryReplacementJump(valL, curVal)) {
                     if (rawSec < curEp) {
                         pts.add(i, [bucketSec, valL])
                     } else {
@@ -1292,8 +1591,33 @@ synchronized void recordBatteryHistoryPoint(String devId, Integer pct, long epoc
     }
     long epSec = Math.max(1L, (long) (epochMs / 1000L))
     int clampedNew = Math.max(0, Math.min(100, pct))
-    boolean isReplacementJump = (!pts.isEmpty() && ((long) clampedNew - (pts.get(pts.size() - 1)[1] as Long)) >= 25L)
+    long prevValL = !pts.isEmpty() ? (pts.get(pts.size() - 1)[1] as Long) : -1L
+    boolean isReplacementJump = (!pts.isEmpty() && isBatteryReplacementJump(prevValL, (long) clampedNew))
+    if (isReplacementJump) {
+        Double completedRate = extractCompletedCycleDrainRate(pts, pts.size() - 1)
+        if (completedRate != null && completedRate >= 0.005d) {
+            Map prevRates = (state.prevCycleRates instanceof Map) ? new LinkedHashMap((Map) state.prevCycleRates) : new LinkedHashMap()
+            if (prevRates.containsKey(devId) || prevRates.size() < MAX_DEVICE_META_ENTRIES) {
+                prevRates.put(devId, completedRate)
+                state.prevCycleRates = prevRates
+            }
+        }
+        Map replMap = (state.lastReplacedInfo instanceof Map) ? new LinkedHashMap((Map) state.lastReplacedInfo) : new LinkedHashMap()
+        if (replMap.containsKey(devId) || replMap.size() < MAX_DEVICE_META_ENTRIES) {
+            long nowReplMs = epSec * 1000L
+            int fromStore = (int) prevValL
+            def oldEntry = replMap.get(devId)
+            if (oldEntry instanceof Map && oldEntry.ts instanceof Number && Math.abs(nowReplMs - ((Number) oldEntry.ts).longValue()) <= 21600000L) {
+                if (oldEntry.fromPct instanceof Number) {
+                    fromStore = Math.min(fromStore, ((Number) oldEntry.fromPct).intValue())
+                }
+            }
+            replMap.put(devId, [ts: nowReplMs, fromPct: fromStore, toPct: clampedNew])
+            state.lastReplacedInfo = replMap
+        }
+    }
     appendPointIntoSeriesList(pts, epSec, clampedNew)
+    if (store?.trendMemo instanceof Map) ((Map) store.trendMemo).remove(devId)
     long cutoffSec = Math.max(0L, (long) (now() / 1000L) - ((long) getHistoryRetentionDays() * 86400L))
     trimDeviceHistoryList(pts, cutoffSec)
     store.dirty = true
@@ -1676,59 +2000,263 @@ Double computeWideBaselineSlopePerDay(List<List<Double>> dayPts) {
     return tsMed
 }
 
-Map computeDeviceBatteryTrend(List<List<Long>> rawPts, Integer currentPct, int critThr, long nowSec, TimeZone tz, double fastRateWk = 2.0d, double drainingRateWk = 0.25d) {
-    if (currentPct == null) {
-        return [trendState: "collecting", trendSeverity: 0, drainPerDay: 0.0d, daysToCritical: null, trendSpanDays: 0.0d]
+private Double extractCompletedCycleDrainRate(List<List<Long>> pts, int endIdx) {
+    if (pts == null || endIdx < 1 || endIdx >= pts.size()) return null
+    int startIdx = 0
+    for (int i = endIdx; i >= 1; i--) {
+        long ep = (pts.get(i)[0] as Long)
+        long jump1 = (pts.get(i)[1] as Long) - (pts.get(i - 1)[1] as Long)
+        long jump2 = 0L
+        if (i >= 2 && (ep - (pts.get(i - 2)[0] as Long)) <= 129600L) {
+            jump2 = (pts.get(i)[1] as Long) - (pts.get(i - 2)[1] as Long)
+        }
+        if (jump1 >= 25L || jump2 >= 30L) {
+            startIdx = i
+            break
+        }
     }
-    int rawSz = (rawPts != null) ? rawPts.size() : 0
-    long curVal = (long) Math.max(0, Math.min(100, currentPct))
-    if (rawSz == 0) {
-        return [trendState: "collecting", trendSeverity: 0, drainPerDay: 0.0d, daysToCritical: null, trendSpanDays: 0.0d]
+    long startEp = (pts.get(startIdx)[0] as Long)
+    long endEp = (pts.get(endIdx)[0] as Long)
+    double spanDays = ((double) (endEp - startEp)) / 86400.0d
+    if (spanDays < 14.0d) return null
+    long maxPct = (pts.get(startIdx)[1] as Long)
+    int headCount = Math.min(3, endIdx - startIdx + 1)
+    for (int k = 0; k < headCount; k++) {
+        long v = (pts.get(startIdx + k)[1] as Long)
+        if (v > maxPct) maxPct = v
+    }
+    long endPct = (pts.get(endIdx)[1] as Long)
+    long drop = maxPct - endPct
+    if (drop < 10L) return null
+    double rate = ((double) drop) / spanDays
+    return Math.round(Math.max(0.005d, Math.min(5.0d, rate)) * 10000.0d) / 10000.0d
+}
+
+double getDeviceTypePriorDrainPerDay(String deviceType) {
+    String dt = (deviceType ?: "").toString().trim()
+    if (dt in ["Lock", "Shade / Blind", "Siren / Chime", "Thermostat", "Valve", "Garage Door"]) return 0.18d
+    if (dt in ["Motion Sensor", "Temperature Sensor", "Illuminance Sensor", "Presence Sensor", "Air Quality Sensor"]) return 0.15d
+    return 0.12d
+}
+
+private double medianOfDoubleList(List<Double> vals) {
+    int n = (vals != null) ? vals.size() : 0
+    if (n == 0) return 0.0d
+    List<Double> copy = new ArrayList<Double>(vals)
+    copy.sort()
+    return (n % 2 == 1) ? copy[(int) ((n - 1) / 2)] : ((copy[(int) (n / 2) - 1] + copy[(int) (n / 2)]) * 0.5d)
+}
+
+void applyStableLifetimeEstimates(List<Map> rows, int critThr, double fastRateWk, double drainRateWk) {
+    if (rows == null || rows.isEmpty()) return
+    double fastPerDayCap = Math.max(0.02d, fastRateWk / 7.0d)
+    Map<String, List<Double>> driverPeerRates = new LinkedHashMap<String, List<Double>>()
+    Map<String, List<Double>> typePeerRates = new LinkedHashMap<String, List<Double>>()
+
+    for (Map r : rows) {
+        if (r.isOffline == true) continue
+        String tSt = (r.trendState ?: "").toString()
+        double dpd = (r.drainPerDay instanceof Number) ? ((Number) r.drainPerDay).doubleValue() : 0.0d
+        double fRate = (r.fullCycleDrainPerDay instanceof Number) ? ((Number) r.fullCycleDrainPerDay).doubleValue() : 0.0d
+        double peerCandidate = (tSt == "draining" && dpd >= 0.01d) ? dpd : ((tSt == "stable" && fRate >= 0.01d) ? fRate : 0.0d)
+        if (peerCandidate >= 0.01d && peerCandidate < fastPerDayCap) {
+            String drvKey = (r.driver ?: "").toString().trim().toLowerCase()
+            if (drvKey) {
+                List<Double> dList = driverPeerRates.get(drvKey)
+                if (dList == null) { dList = new ArrayList<Double>(); driverPeerRates.put(drvKey, dList) }
+                dList.add(peerCandidate)
+            }
+            String typKey = (r.deviceType ?: "").toString().trim()
+            if (typKey) {
+                List<Double> tList = typePeerRates.get(typKey)
+                if (tList == null) { tList = new ArrayList<Double>(); typePeerRates.put(typKey, tList) }
+                tList.add(peerCandidate)
+            }
+        }
     }
 
-    // Walk backwards across at most the last 45 days of the current battery cycle (zero full-list copy)
+    Map persistedPrev = (state?.prevCycleRates instanceof Map) ? (Map) state.prevCycleRates : [:]
+    double priorWeightDays = 30.0d
+
+    for (Map r : rows) {
+        String tSt = (r.trendState ?: "collecting").toString()
+        Integer curPct = (r.batteryPct instanceof Number) ? ((Number) r.batteryPct).intValue() : null
+        r.estLifetimeDays = r.daysToCritical
+        r.isEstimatedLifetime = false
+        r.lifetimeBasis = ""
+
+        if (tSt in ["fast", "draining"]) {
+            if (r.daysToCritical != null) {
+                r.lifetimeBasis = "Measured current-cycle drain rate"
+            }
+            continue
+        }
+        if (tSt != "stable" || curPct == null) continue
+        boolean atOrBelowCrit = (curPct <= critThr)
+        if (atOrBelowCrit) {
+            r.daysToCritical = 0.0d
+        }
+
+        double remPct = atOrBelowCrit ? Math.max(1.0d, (double) curPct) : (double) (curPct - critThr)
+        double maxCapTier1 = atOrBelowCrit ? 45.0d : 1460.0d
+        double maxCapTier2 = atOrBelowCrit ? 45.0d : 1095.0d
+        double maxCapPlateau = atOrBelowCrit ? 45.0d : 730.0d
+        double minFloorDays = atOrBelowCrit ? 2.0d : 14.0d
+        double fullSpan = (r.fullCycleSpanDays instanceof Number)
+            ? ((Number) r.fullCycleSpanDays).doubleValue()
+            : ((r.trendSpanDays instanceof Number) ? ((Number) r.trendSpanDays).doubleValue() : 0.0d)
+        double obsSpan = Math.max(0.0d, fullSpan)
+        int dispDays = Math.max(3, (int) Math.round(obsSpan))
+        double fullDrop = (r.fullCycleDropPct instanceof Number) ? Math.max(0.0d, ((Number) r.fullCycleDropPct).doubleValue()) : 0.0d
+        double fullRate = (r.fullCycleDrainPerDay instanceof Number) ? ((Number) r.fullCycleDrainPerDay).doubleValue() : 0.0d
+        Double prevRate = parseDoubleOrNull(persistedPrev.get(r.id)) ?: parseDoubleOrNull(r.histPrevCycleRate)
+
+        String drvKey = (r.driver ?: "").toString().trim().toLowerCase()
+        String typKey = (r.deviceType ?: "Other").toString().trim()
+        List<Double> drvPeers = drvKey ? driverPeerRates.get(drvKey) : null
+        List<Double> typPeers = typKey ? typePeerRates.get(typKey) : null
+
+        double estDays
+        String basis
+        if (fullRate >= 0.002d) {
+            // Tier 1: Measured long-horizon full-cycle slope (>45d or gentle sub-Draining slope)
+            estDays = Math.min(maxCapTier1, Math.max(minFloorDays, Math.round((remPct / fullRate) * 10.0d) / 10.0d))
+            basis = "Full-cycle measured slope (${dispDays}d)"
+        } else if (prevRate != null && prevRate >= 0.005d) {
+            // Tier 2: Completed previous battery cycle on this exact device + current plateau shrinkage
+            double effRate = ((priorWeightDays * prevRate) + fullDrop) / (priorWeightDays + obsSpan)
+            estDays = Math.min(maxCapTier2, Math.max(minFloorDays, Math.round((remPct / Math.max(0.005d, effRate)) * 10.0d) / 10.0d))
+            basis = "Prior battery cycle + ${dispDays}d plateau"
+        } else if (drvPeers != null && !drvPeers.isEmpty()) {
+            // Tier 3a: Healthy peers sharing the exact same Hubitat driver
+            double peerMed = medianOfDoubleList(drvPeers)
+            double effRate = ((priorWeightDays * peerMed) + fullDrop) / (priorWeightDays + obsSpan)
+            estDays = Math.min(maxCapPlateau, Math.max(minFloorDays, Math.round((remPct / Math.max(0.01d, effRate)) * 10.0d) / 10.0d))
+            int pCnt = drvPeers.size()
+            basis = "Peer baseline (${pCnt} same-driver ${pCnt == 1 ? 'device' : 'devices'} + ${dispDays}d plateau)"
+        } else if (typPeers != null && !typPeers.isEmpty()) {
+            // Tier 3b: Healthy peers sharing the same device capability category
+            double peerMed = medianOfDoubleList(typPeers)
+            double effRate = ((priorWeightDays * peerMed) + fullDrop) / (priorWeightDays + obsSpan)
+            estDays = Math.min(maxCapPlateau, Math.max(minFloorDays, Math.round((remPct / Math.max(0.01d, effRate)) * 10.0d) / 10.0d))
+            int pCnt = typPeers.size()
+            basis = "Peer baseline (${pCnt} ${typKey}${pCnt == 1 ? '' : 's'} + ${dispDays}d plateau)"
+        } else {
+            // Tier 4: Device-type chemistry baseline + 1% quantization plateau bound
+            double chemPrior = getDeviceTypePriorDrainPerDay(typKey)
+            double effRate = ((priorWeightDays * chemPrior) + fullDrop) / (priorWeightDays + obsSpan)
+            if (obsSpan >= 14.0d && fullDrop < 0.5d) {
+                effRate = Math.min(effRate, 1.0d / obsSpan)
+            }
+            estDays = Math.min(maxCapPlateau, Math.max(minFloorDays, Math.round((remPct / Math.max(0.01d, effRate)) * 10.0d) / 10.0d))
+            basis = "${typKey} baseline + ${dispDays}d flat plateau"
+        }
+
+        r.estLifetimeDays = estDays
+        r.isEstimatedLifetime = true
+        r.lifetimeBasis = basis
+    }
+}
+
+Map computeDeviceBatteryTrend(List<List<Long>> rawPts, Integer currentPct, int critThr, long nowSec, TimeZone tz, double fastRateWk = 2.0d, double drainingRateWk = 0.25d, Integer collectMinDaysArg = null) {
+    int minCollectDays = (collectMinDaysArg != null) ? Math.max(2, Math.min(14, collectMinDaysArg.intValue())) : getCollectingMinDays()
+    double minCollectSpanDays = Math.max(1.0d, (double) minCollectDays - 0.5d)
+    Map emptyRes = [
+        trendState          : "collecting",
+        trendSeverity       : 0,
+        drainPerDay         : 0.0d,
+        daysToCritical      : null,
+        trendSpanDays       : 0.0d,
+        fullCycleSpanDays   : 0.0d,
+        fullCycleDropPct    : 0.0d,
+        fullCycleDrainPerDay: 0.0d,
+        histPrevCycleRate   : null
+    ]
+    if (currentPct == null) return emptyRes
+    int rawSz = (rawPts != null) ? rawPts.size() : 0
+    long curVal = (long) Math.max(0, Math.min(100, currentPct))
+    if (rawSz == 0) return emptyRes
+
+    // Walk backwards to find both the 45-day trend horizon AND the full current battery cycle boundary
     long minHorizonSec = nowSec - (46L * 86400L)
     int startIdx = rawSz - 1
-    int cycleStartIdx = 0
+    int fullCycleStartIdx = 0
+    int cycleStartIdx = -1
     for (int i = rawSz - 1; i >= 0; i--) {
         List<Long> p = rawPts.get(i)
         long ep = (p[0] as Long)
         if (ep > nowSec + 120L) continue
         startIdx = i
+        if (cycleStartIdx < 0 && ep < minHorizonSec) {
+            cycleStartIdx = i
+        }
         if (i >= 1) {
             List<Long> prev1 = rawPts.get(i - 1)
-            long jump1 = (p[1] as Long) - (prev1[1] as Long)
-            long jump2 = 0L
-            if (i >= 2) {
+            long curPtVal = (p[1] as Long)
+            long prev1Val = (prev1[1] as Long)
+            boolean isJump1 = isBatteryReplacementJump(prev1Val, curPtVal)
+            boolean isJump2 = false
+            if (!isJump1 && i >= 2) {
                 List<Long> prev2 = rawPts.get(i - 2)
-                if ((ep - (prev2[0] as Long)) <= 129600L) {
-                    jump2 = (p[1] as Long) - (prev2[1] as Long)
+                if ((ep - (prev2[0] as Long)) <= 129600L && curPtVal > prev1Val && prev1Val >= (prev2[1] as Long)) {
+                    isJump2 = isTwoStepBatteryReplacementJump((prev2[1] as Long), curPtVal)
                 }
             }
-            if (jump1 >= 25L || jump2 >= 30L) {
-                cycleStartIdx = i
+            if (isJump1 || isJump2) {
+                fullCycleStartIdx = i
+                if (cycleStartIdx < 0 || cycleStartIdx < i) cycleStartIdx = i
                 break
             }
         }
-        if (ep < minHorizonSec) {
-            cycleStartIdx = i
-            break
-        }
     }
+    if (cycleStartIdx < 0) cycleStartIdx = fullCycleStartIdx
+    if (startIdx < fullCycleStartIdx) fullCycleStartIdx = startIdx
     if (startIdx < cycleStartIdx) cycleStartIdx = startIdx
+
+    Double histPrevRate = (fullCycleStartIdx >= 2) ? extractCompletedCycleDrainRate(rawPts, fullCycleStartIdx - 1) : null
 
     List<Long> tailStored = rawPts.get(rawSz - 1)
     boolean appendLive = ((nowSec - (tailStored[0] as Long)) > 60L || (tailStored[1] as Long) != curVal)
-    if (appendLive && ((curVal - (tailStored[1] as Long)) >= 25L)) {
-        return [trendState: "collecting", trendSeverity: 0, drainPerDay: 0.0d, daysToCritical: null, trendSpanDays: 0.0d]
+    if (appendLive && isBatteryReplacementJump((tailStored[1] as Long), curVal)) {
+        Double justEndedRate = extractCompletedCycleDrainRate(rawPts, rawSz - 1)
+        return emptyRes + [histPrevCycleRate: justEndedRate]
     }
     int effectiveCount = (rawSz - cycleStartIdx) + (appendLive ? 1 : 0)
     if (effectiveCount < 2) {
-        return [trendState: "collecting", trendSeverity: 0, drainPerDay: 0.0d, daysToCritical: null, trendSpanDays: 0.0d]
+        return emptyRes + [histPrevCycleRate: histPrevRate]
     }
 
-    long cutoff45Sec = Math.max((rawPts.get(cycleStartIdx)[0] as Long), nowSec - (45L * 86400L))
+    // Track full current-cycle span, drop, and daily medians (for Tier 1 >45d Stable devices)
     long tzOffSec = (tz != null) ? (long) (tz.getOffset(nowSec * 1000L).intdiv(1000L)) : 0L
+    Map<Long, List<List<Long>>> fullByDay = new LinkedHashMap<Long, List<List<Long>>>()
+    long fullFirstEp = -1L
+    long fullLastEp = -1L
+    long fullMaxHeadVal = curVal
+    int headCheckLimit = Math.min(rawSz, fullCycleStartIdx + 5)
+    for (int i = fullCycleStartIdx; i < rawSz; i++) {
+        List<Long> pt = rawPts.get(i)
+        long ep = (pt[0] as Long)
+        if (ep > nowSec + 120L) continue
+        if (fullFirstEp < 0L) fullFirstEp = ep
+        fullLastEp = ep
+        if (i < headCheckLimit && (pt[1] as Long) > fullMaxHeadVal) fullMaxHeadVal = (pt[1] as Long)
+        long dKey = (ep + tzOffSec).intdiv(86400L)
+        List<List<Long>> fBucket = fullByDay.get(dKey)
+        if (fBucket == null) { fBucket = new ArrayList<List<Long>>(); fullByDay.put(dKey, fBucket) }
+        fBucket.add(pt)
+    }
+    if (appendLive) {
+        if (fullFirstEp < 0L) fullFirstEp = nowSec
+        fullLastEp = nowSec
+        long liveDayKey = (nowSec + tzOffSec).intdiv(86400L)
+        List<List<Long>> fLive = fullByDay.get(liveDayKey)
+        if (fLive == null) { fLive = new ArrayList<List<Long>>(); fullByDay.put(liveDayKey, fLive) }
+        fLive.add([nowSec, curVal])
+    }
+    double fullSpanDays = (fullFirstEp > 0L && fullLastEp > fullFirstEp) ? ((double) (fullLastEp - fullFirstEp) / 86400.0d) : 0.0d
+    double fullDropPct = (double) Math.max(0L, fullMaxHeadVal - curVal)
+
+    long cutoff45Sec = Math.max((rawPts.get(cycleStartIdx)[0] as Long), nowSec - (45L * 86400L))
     Map<Long, List<List<Long>>> byDay = new LinkedHashMap<Long, List<List<Long>>>()
     long firstEp = -1L
     long lastEp = -1L
@@ -1759,13 +2287,12 @@ Map computeDeviceBatteryTrend(List<List<Long>> rawPts, Integer currentPct, int c
     }
 
     double spanDays = (firstEp > 0L && lastEp > firstEp) ? ((double) (lastEp - firstEp) / 86400.0d) : 0.0d
-    if (byDay.size() < 3 || spanDays < 2.5d) {
-        return [
-            trendState    : "collecting",
-            trendSeverity : 0,
-            drainPerDay   : 0.0d,
-            daysToCritical: null,
-            trendSpanDays : Math.round(spanDays * 10.0d) / 10.0d
+    if (byDay.size() < minCollectDays || spanDays < minCollectSpanDays) {
+        return emptyRes + [
+            trendSpanDays    : Math.round(spanDays * 10.0d) / 10.0d,
+            fullCycleSpanDays: Math.round(fullSpanDays * 10.0d) / 10.0d,
+            fullCycleDropPct : fullDropPct,
+            histPrevCycleRate: histPrevRate
         ]
     }
 
@@ -1792,13 +2319,12 @@ Map computeDeviceBatteryTrend(List<List<Long>> rawPts, Integer currentPct, int c
         if (relDays >= cut14Days) daily14.add([relDays, medVal])
     }
 
-    if (daily30.size() < 3) {
-        return [
-            trendState    : "collecting",
-            trendSeverity : 0,
-            drainPerDay   : 0.0d,
-            daysToCritical: null,
-            trendSpanDays : Math.round(spanDays * 10.0d) / 10.0d
+    if (daily30.size() < minCollectDays) {
+        return emptyRes + [
+            trendSpanDays    : Math.round(spanDays * 10.0d) / 10.0d,
+            fullCycleSpanDays: Math.round(fullSpanDays * 10.0d) / 10.0d,
+            fullCycleDropPct : fullDropPct,
+            histPrevCycleRate: histPrevRate
         ]
     }
 
@@ -1833,12 +2359,44 @@ Map computeDeviceBatteryTrend(List<List<Long>> rawPts, Integer currentPct, int c
         tSev = 2
     }
 
+    // Compute Tier 1 full-cycle slope when 30d window is Stable
+    double fullCycleRate = (tState == "stable" && drainPerDay >= 0.002d) ? drainPerDay : 0.0d
+    if (tState == "stable" && fullCycleRate < 0.002d && fullSpanDays > 30.5d && fullByDay.size() >= 4) {
+        List<Long> fKeys = new ArrayList<Long>(fullByDay.keySet())
+        fKeys.sort()
+        List<List<Double>> dailyFull = new ArrayList<List<Double>>(fKeys.size())
+        for (int i = 0; i < fKeys.size(); i++) {
+            List<List<Long>> fb = fullByDay.get(fKeys[i])
+            int fbn = fb.size()
+            double fSumEp = 0.0d
+            List<Double> fVals = new ArrayList<Double>(fbn)
+            for (int j = 0; j < fbn; j++) {
+                fSumEp += (double) fb[j][0]
+                fVals.add((double) fb[j][1])
+            }
+            fVals.sort()
+            double fMed = (fbn % 2 == 1) ? fVals[(int) ((fbn - 1) / 2)] : ((fVals[(int) (fbn / 2) - 1] + fVals[(int) (fbn / 2)]) * 0.5d)
+            double fRelDays = ((fSumEp / (double) fbn) - (double) nowSec) / 86400.0d
+            dailyFull.add([fRelDays, fMed])
+        }
+        double fullSlope = computeWideBaselineSlopePerDay(dailyFull)
+        if (-fullSlope >= 0.002d) {
+            fullCycleRate = Math.round((-fullSlope) * 10000.0d) / 10000.0d
+        } else if (fullDropPct >= 1.0d && fullSpanDays >= 14.0d) {
+            fullCycleRate = Math.round(((fullDropPct / fullSpanDays) * 0.85d) * 10000.0d) / 10000.0d
+        }
+    }
+
     return [
-        trendState    : tState,
-        trendSeverity : tSev,
-        drainPerDay   : drainPerDay,
-        daysToCritical: daysToCrit,
-        trendSpanDays : Math.round(spanDays * 10.0d) / 10.0d
+        trendState          : tState,
+        trendSeverity       : tSev,
+        drainPerDay         : drainPerDay,
+        daysToCritical      : daysToCrit,
+        trendSpanDays       : Math.round(spanDays * 10.0d) / 10.0d,
+        fullCycleSpanDays   : Math.round(fullSpanDays * 10.0d) / 10.0d,
+        fullCycleDropPct    : fullDropPct,
+        fullCycleDrainPerDay: fullCycleRate,
+        histPrevCycleRate   : histPrevRate
     ]
 }
 
@@ -1912,6 +2470,7 @@ Map buildBatteryHistoryApiPayload(def filterDevSpec = null, Integer filterDays =
     long cutoffSec = Math.max(0L, nowSec - ((long) reqDays * 86400L))
 
     Map<String, List<List<Long>>> outSeries = new LinkedHashMap<String, List<List<Long>>>()
+    Map<String, List<List<Long>>> outSwaps = new LinkedHashMap<String, List<List<Long>>>()
     for (def dev : monitored) {
         String id = dev?.id?.toString()?.trim()
         if (!id) continue
@@ -1945,19 +2504,27 @@ Map buildBatteryHistoryApiPayload(def filterDevSpec = null, Integer filterDays =
             }
         }
         outSeries.put(id, sliced)
+        List<List<Long>> devSwaps = extractBatterySwapsFromSeries(src, curPct, nowSec).findAll { List<Long> sw -> (sw[0] as Long) >= cutoffSec }
+        if (!devSwaps.isEmpty()) {
+            outSwaps.put(id, devSwaps)
+        }
     }
 
     return [
         ok                  : true,
         nowSec              : nowSec,
         retentionDays       : retDays,
-        graphSmoothing        : getGraphSmoothingSetting(),
-        trendRateUnit         : getTrendRateUnitSetting(),
+        graphSmoothing      : getGraphSmoothingSetting(),
+        graphYScale         : getGraphYScaleSetting(),
+        trendRateUnit       : getTrendRateUnitSetting(),
         fastDrainRatePerWeek: getFastDrainRatePerWeek(),
         drainingRatePerWeek : getDrainingRatePerWeek(),
+        collectingMinDays   : getCollectingMinDays(),
+        replacementBadgeDays: getReplacementBadgeDays(),
         requestedDays       : reqDays,
         lowThresholdPct     : getLowThresholdPct(),
         criticalThresholdPct: getCriticalThresholdPct(),
-        series              : outSeries
+        series              : outSeries,
+        swaps               : outSwaps
     ]
 }

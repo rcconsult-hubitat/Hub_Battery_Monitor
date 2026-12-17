@@ -1,12 +1,12 @@
 {
   "packageName": "Hub Battery Monitor",
   "author": "Rasmus Christiansen",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "minimumHEVersion": "2.4.0",
-  "dateReleased": "2026-12-15",
+  "dateReleased": "2026-12-17",
   "licenseFile": "https://raw.githubusercontent.com/rcconsult-hubitat/Hub_Battery_Monitor/main/LICENSE",
   "documentationLink": "https://github.com/rcconsult-hubitat/Hub_Battery_Monitor#readme",
-  "releaseNotes": "v1.0.1: Added an optional toggle to send or skip Scheduled Summary notifications when all battery devices are healthy, streamlined graph curve selection to Smooth, Filtered Smooth, and Stepped, refined Hubitat UI2 table headers, filter dropdowns, status pills, and configuration sync, and lowered per-device history memory footprint.",
+  "releaseNotes": "v1.1.0: Customizable status, battery-replacement ('· New'), and drain-trend boundaries with live band previews, remaining lifetime estimates for flat Stable batteries, color-coded Trend pills, Adjusted (±10%) vs. Full (0-100%) graph Y-axis scaling, automatic disabled-device exclusion, 1-minute live auto-refresh, and multi-page documentation with screenshots.",
   "bundles": [
     {
       "id": "9b2d4e61-5e3f-4a29-8c8b-220033445500",
