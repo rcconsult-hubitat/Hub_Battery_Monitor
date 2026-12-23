@@ -645,6 +645,34 @@ void configureSubscriptionsAndSchedules() {
         schedule(cronExpr, "scheduledSummaryHandler")
         debugLog("Scheduled battery summary (${freq} at ${hhmm}) via cron '${cronExpr}'.")
     }
+    state.lastRuntimeSyncSig = buildRuntimeScheduleSyncSignature()
+}
+
+String buildRuntimeScheduleSyncSignature() {
+    List<String> monIds = getMonitoredBatteryDevicesSorted().collect { it?.id?.toString()?.trim() ?: "" }.findAll { it }
+    return "${APP_VERSION}|${isScheduledSummaryEnabled()}|${getSummaryFrequencySetting()}|${getSummaryHourSetting()}|${isDebugEnabled()}|${getHistoryRetentionDays()}|${monIds.join(',')}"
+}
+
+void ensureRuntimeSchedulesAndSubscriptionsSynced() {
+    String wantSig = buildRuntimeScheduleSyncSignature()
+    if (state?.lastRuntimeSyncSig == wantSig) return
+    syncTrendRateThresholdSettings()
+    unschedule("logsOff")
+    unschedule("importSharedDeviceGraphingArchivesAsync")
+    state?.remove("importedSharedGraphArchives")
+    state?.remove("lastSyncedDrainingBoundary")
+    try { app.removeSetting("stableMaxRatePerWeek") } catch (Exception ignored) {}
+    if (isDebugEnabled()) {
+        runIn(1800, "logsOff")
+    }
+    configureSubscriptionsAndSchedules()
+    pruneOrphanedDeviceState()
+    pruneBatteryHistoryToRetention(true)
+    if (!state.initialHistoryBackfillDone && !getAllPoolBatteryDevicesSorted().isEmpty()) {
+        runIn(2, "runInitialHistoryBackfillAsync", [overwrite: true])
+    }
+    state.lastRuntimeSyncSig = buildRuntimeScheduleSyncSignature()
+    infoLog("Synchronized runtime subscriptions and schedules (${isScheduledSummaryEnabled() ? ('summary ' + getSummaryFrequencySetting() + ' at ' + getSummaryHourSetting()) : 'scheduled summary off'}).")
 }
 
 String formatDeviceLogRef(def dev, def fallbackId = null, String fallbackName = null) {
@@ -1358,12 +1386,15 @@ private Boolean parseHistoryBytesIntoSeries(byte[] rawBytes, Map<String, List<Li
         ByteArrayInputStream bais = new ByteArrayInputStream(rawBytes)
         GZIPInputStream gzis = new GZIPInputStream(bais)
         ByteArrayOutputStream baos = new ByteArrayOutputStream(Math.max(1024, rawBytes.length * 3))
-        byte[] buf = new byte[4096]
-        int n
-        while ((n = gzis.read(buf)) > 0) {
-            baos.write(buf, 0, n)
+        try {
+            byte[] buf = new byte[4096]
+            int n
+            while ((n = gzis.read(buf)) > 0) {
+                baos.write(buf, 0, n)
+            }
+        } finally {
+            try { gzis.close() } catch (Exception ignored) {}
         }
-        gzis.close()
         jsonText = new String(baos.toByteArray(), "UTF-8")
     } else {
         jsonText = new String(rawBytes, "UTF-8")
@@ -1845,10 +1876,13 @@ synchronized int importBatteryPointsFromDeviceGraphingFiles(int maxFilesToScan =
             if (fn.endsWith(".gz") || (raw.length >= 2 && raw[0] == (byte) 0x1F && raw[1] == (byte) 0x8B)) {
                 GZIPInputStream gzis = new GZIPInputStream(new ByteArrayInputStream(raw))
                 ByteArrayOutputStream baos = new ByteArrayOutputStream(Math.max(1024, raw.length * 3))
-                byte[] buf = new byte[4096]
-                int r
-                while ((r = gzis.read(buf)) > 0) baos.write(buf, 0, r)
-                gzis.close()
+                try {
+                    byte[] buf = new byte[4096]
+                    int r
+                    while ((r = gzis.read(buf)) > 0) baos.write(buf, 0, r)
+                } finally {
+                    try { gzis.close() } catch (Exception ignored) {}
+                }
                 content = new String(baos.toByteArray(), "UTF-8")
             } else {
                 content = new String(raw, "UTF-8")
@@ -1874,6 +1908,7 @@ synchronized int importBatteryPointsFromDeviceGraphingFiles(int maxFilesToScan =
                             if (pv != null) {
                                 List<List<Long>> pts = seriesMap.get(dId)
                                 if (pts == null) {
+                                    if (seriesMap.size() >= MAX_DEVICE_META_ENTRIES) return
                                     pts = new ArrayList<List<Long>>()
                                     seriesMap.put(dId, pts)
                                 }

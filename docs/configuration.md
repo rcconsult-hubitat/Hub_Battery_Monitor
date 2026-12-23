@@ -41,8 +41,8 @@ Controls the discharge unit and thresholds used to classify **Trend** pills (`Fa
 | Setting | Options / Range | Default | Purpose |
 | :--- | :--- | :--- | :--- |
 | **Drain Rate Display Unit** | `Per Day (%/day)`, `Per Week (%/week)`, `Per Month (%/month)` | `Per Week (%/week)` | Selects the discharge unit shown across the main table and Compare view. |
-| **Fast Drain Minimum Rate** | `0.1` – `100` *(in active unit)* | `2.0` `%/week` | Minimum discharge speed classified as **Fast Drain** (automatically converted if you switch units). |
-| **Draining Minimum Rate** | `0.05` – `99` *(below Fast Drain)* | `0.25` `%/week` | Minimum discharge speed classified as **Draining**; any device discharging slower than this boundary is classified as **Stable**. |
+| **Fast Drain Minimum Rate** | `0.1` – `100` `%/week` | `2.0` `%/week` | Minimum weekly discharge speed classified as **Fast Drain** (live equivalents in `%/day`, `%/week`, and `%/month` appear in the preview card below). |
+| **Draining Minimum Rate** | `0.05` – `99` `%/week` *(below Fast Drain)* | `0.25` `%/week` | Minimum weekly discharge speed classified as **Draining**; any device discharging slower than this boundary is classified as **Stable**. |
 | **Collecting Minimum Warm-Up Days** | `2` – `14` | `3` | Minimum distinct days recorded in the current battery cycle before computing a drain rate (displays **Collecting** during warm-up). |
 
 At the bottom of this sub-card, the **Active Trend Classification Bands** preview card shows the exact `Fast Drain`, `Draining`, `Stable`, and `Collecting` cutoffs across your chosen unit (with cross-unit equivalents).

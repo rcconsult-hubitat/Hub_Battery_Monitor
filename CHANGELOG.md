@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.1.1] - 2026-12-23
+
+### Fixed & Improved
+- **Automatic Schedule & Subscription Sync After Saving Settings**: Clicking **Done** on **Battery Monitor Settings** (`configPage`) now automatically activates or updates **Scheduled Summary Notifications**, the nightly history checkpoint, 30-minute debug auto-off timers, and real-time `battery` event subscriptions as soon as you return to the main dashboard—no second **Done** click required.
+- **`/fullscreen` `90d` & `all` Range Parity & Hardening**: Parameterized `/fullscreen` graph URLs now honor `range=90d` and `range=all` identically to `/svg`, alongside GZIP stream cleanup hardening and configuration guide clarifications.
+
 ## [1.1.0] - 2026-12-17
 
 ### Added

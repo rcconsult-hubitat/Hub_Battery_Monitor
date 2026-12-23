@@ -1251,9 +1251,7 @@ String getParentMainControllerJs() {
 
   var graphState = {
     isOpen: false,
-    mode: "single",
     singleDeviceId: "",
-    compareIds: [],
     hiddenIds: {},
     rangeKey: "1y",
     curveMode: String((state.data && state.data.graphSmoothing) || "smooth"),
@@ -1337,10 +1335,6 @@ String getParentMainControllerJs() {
     return window.resolveHbmRangeSeconds ? window.resolveHbmRangeSeconds(rangeKey, retDays) : (Math.max(1, Number(retDays || 365)) * 86400);
   }
 ''' + "\n" + '''
-  function buildReversedRangePresets(retDays) {
-    return window.buildHbmRangePresets ? window.buildHbmRangePresets(retDays) : [{ key: "1y", lbl: "1y", days: 365 }, { key: "90d", lbl: "90d", days: 90 }, { key: "30d", lbl: "30d", days: 30 }, { key: "7d", lbl: "7d", days: 7 }];
-  }
-
   function buildParameterizedGraphUrls(devIds, rangeKey, curveMode, yScaleMode) {
     return window.buildHbmParameterizedGraphUrls(BOOT, devIds, rangeKey, curveMode, yScaleMode);
   }
@@ -4620,7 +4614,7 @@ String getFullscreenEmbedControllerJs() {
   var embState = {
     devices: Array.isArray(snap.devices) ? snap.devices : [],
     deviceIds: Array.isArray(spec.deviceIds) ? spec.deviceIds.map(String) : [],
-    rangeKey: window.normalizeHbmRangeKey ? window.normalizeHbmRangeKey(spec.rangeKey || "1y") : "1y",
+    rangeKey: window.normalizeHbmRangeKey ? window.normalizeHbmRangeKey(spec.rangeKey || "1y", true) : "1y",
     curveMode: String(spec.curve || snap.graphSmoothing || "smooth"),
     yScaleMode: String(spec.yScale || snap.graphYScale || "adjusted"),
     trendUnit: String(snap.trendRateUnit || "week"),
@@ -4681,9 +4675,6 @@ String getFullscreenEmbedControllerJs() {
   var formatFullTs = window.formatHbmFullTs;
   var formatAxisTs = window.formatHbmAxisTs;
   var slicePts = window.sliceHbmSeriesToWindow;
-  function buildReversedPresets(retDays) {
-    return window.buildHbmRangePresets ? window.buildHbmRangePresets(retDays) : [{ key: "1y", lbl: "1y", days: 365 }, { key: "90d", lbl: "90d", days: 90 }, { key: "30d", lbl: "30d", days: 30 }, { key: "7d", lbl: "7d", days: 7 }];
-  }
   function resolveWindowSec(rangeKey, retDays) {
     return window.resolveHbmRangeSeconds ? window.resolveHbmRangeSeconds(rangeKey, retDays) : (Math.max(1, Number(retDays || 365)) * 86400);
   }
@@ -4696,7 +4687,7 @@ String getFullscreenEmbedControllerJs() {
 
     if (hdr) hdr.style.display = embState.showTitle ? "flex" : "none";
 
-    embState.rangeKey = window.normalizeHbmRangeKey ? window.normalizeHbmRangeKey(embState.rangeKey) : "1y";
+    embState.rangeKey = window.normalizeHbmRangeKey ? window.normalizeHbmRangeKey(embState.rangeKey, true) : "1y";
     if (rangeWrap && window.mountOrSyncHbmRangeDropdown) {
       window.mountOrSyncHbmRangeDropdown(rangeWrap, "hbmEmbedRangeSelect", embState.rangeKey, function(nextKey) {
         embState.rangeKey = nextKey;
@@ -4706,7 +4697,7 @@ String getFullscreenEmbedControllerJs() {
         } else {
           renderEmbed();
         }
-      });
+      }, true);
     }
 
     var targetRows = embState.deviceIds.length > 0
