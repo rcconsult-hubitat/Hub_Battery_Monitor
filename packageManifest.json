@@ -6,6 +6,7 @@
   "dateReleased": "2026-12-23",
   "licenseFile": "https://raw.githubusercontent.com/rcconsult-hubitat/Hub_Battery_Monitor/main/LICENSE",
   "documentationLink": "https://github.com/rcconsult-hubitat/Hub_Battery_Monitor#readme",
+  "communityLink": "https://community.hubitat.com/t/release-hub-battery-monitor-modern-ui2-battery-table-drain-trends-forecasts-alerts/168330",
   "releaseNotes": "v1.1.1: Reliable automatic activation of daily/scheduled summary timers and real-time battery subscriptions immediately after saving Settings (without requiring a second Done save on the main dashboard), plus full 90-day and All-history range support on /fullscreen dashboard URLs.",
   "bundles": [
     {
