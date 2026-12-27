@@ -13,7 +13,7 @@ Click **Compare** in the **Graph** column header on the main dashboard to open *
 ## Navigation & Top Bar Controls
 
 - **UI2 Blue Back Arrow (`←` or `Esc`)**: Returns immediately to the [Main Battery Dashboard](main-page.md) without losing your saved dashboard settings.
-- **Fullscreen Toggle (`Expand` / `Compress` icon)**: Expands the comparison workspace to fill the browser viewport (or opens the standalone `/compare` view), and exits back to the standard Hubitat UI2 sub-page with `Esc` or the compress button.
+- **Fullscreen Toggle (`Expand` / `Compress` icon)**: Expands the comparison workspace to fill the browser viewport and exits back to the standard Hubitat UI2 sub-page with `Esc` or the compress button (for standalone dashboard embeds outside Hubitat chrome, use the `/compare` OAuth endpoint below).
 - **`?` (`Battery Comparison Guide`)**: Hover or click to view an inline summary of device toggling, master selection, column filtering, and URL generation.
 
 ---
@@ -25,7 +25,7 @@ The upper comparison card plots color-coded discharge trajectories for every dev
 - **Time Range Dropdown (Top-Left)**: Switch between **Latest year** (default), **Latest month**, and **Latest week**. Your chosen range is remembered automatically and reflected live in the generated **Fullscreen** and **SVG** URLs below the chart.
 - **Aggregate `Latest trend` Pill (Top-Right)**:
   - When **multiple devices** are plotted, displays the group's average weekly discharge rate (for example, `Avg -0.7% / week`). Hover or click the pill to inspect a breakdown of how many plotted devices are in **Fast Drain**, **Draining**, **Stable**, and **Collecting** states.
-  - When **one device** is plotted, displays that sensor's exact weekly discharge rate, estimated remaining lifetime, and single-device hover breakdown (plus its dashed Critical forecast trajectory).
+  - When **one device** is plotted, displays that sensor's exact weekly discharge rate, estimated remaining lifetime, and single-device hover breakdown (dashed Critical forecast trajectories appear in single-device history modals and single-device `/fullscreen` & `/svg` embeds).
 - **Curve Mode, Y-Axis Scaling & Threshold Guides**:
   - Uses your configured **Graph Curve and Smoothing** mode (**Smooth** exact monotone curve, **Filtered Smooth** coin-cell bounce filter, or **Stepped** exact event holds) and **Y-Axis Scaling** (**Adjusted Range `±10%`** clamped to `0–100%`, or **Full Range `0–100%`**) from [Configuration](configuration.md), while allowing per-URL overrides via `curve` and `yScale` query parameters.
   - Displays dashed amber (**Low**) and red (**Critical**) threshold guide lines and interactive Chart.js hover tooltips showing exact timestamps and battery percentages for each series.

@@ -53,7 +53,7 @@ At the bottom of this sub-card, the **Active Trend Classification Bands** previe
 
 Configures local history retention and default chart rendering across single-device modals, the [Compare page](compare-page.md), and generated dashboard URLs:
 
-- **Battery History Retention (Days — `1` to `3650`)**: Defaults to **`365` days (1 year)** and supports up to **10 years (`3650` days)**. History is stored locally in Hubitat File Manager (`rc_battery_monitor_history.json.gz`, capped cleanly per device in memory and preserved across app updates/reinstalls) and backfills automatically on first install from Hubitat device event logs plus any existing `Hub Device Graphing` (`rc_device_metrics_*`) archives.
+- **Battery History Retention (Days — `1` to `3650`)**: Defaults to **`365` days (1 year)** and supports up to **10 years (`3650` days)**. History is stored locally in Hubitat File Manager (`rc_battery_monitor_history.json.gz`, capped cleanly per device in memory and preserved across app updates/reinstalls) and backfills automatically on first install from Hubitat's built-in device event logs.
 - **Graph Curve and Smoothing** *(raw stored readings are never altered)*:
   - **Smooth (Exact Values — Default)**: Clean monotone cubic curve through exact recorded percentages.
   - **Filtered Smooth (Coin-Cell Bounce Filter)**: Applies a non-destructive median + two-pass box filter to visually smooth temporary temperature-induced voltage bounce on lithium coin cells while keeping the latest reading exact.

@@ -2,6 +2,11 @@
 
 All notable user-facing changes to **Hub Battery Monitor** (`rcHubBatteryMonitor`) are documented in this file.
 
+## [1.1.3] - 2026-12-27
+
+### Changed
+- **Strict Per-App File Manager Isolation & Expanded Documentation**: Restricted history storage and initial backfill exclusively to `rc_battery_monitor_history.json.gz` and Hubitat's built-in device event logs (removing cross-app scanning of external device metric files), and added **Hub Footprint, Memory & Storage** and **Troubleshooting, Upgrades & Data Preservation** sections to `README.md`.
+
 ## [1.1.2] - 2026-12-27
 
 ### Added

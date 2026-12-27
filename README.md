@@ -46,7 +46,7 @@
 
 ### 1. Compressed Local Storage & Day-One Backfill
 - Stores up to 10 years (`1–3650` days, default `365` days) of battery history locally in Hubitat File Manager (`rc_battery_monitor_history.json.gz`, bounded per device in memory and preserved across app updates or reinstalls).
-- Automatically backfills initial history on first install from Hubitat device event logs and any existing `Hub Device Graphing` (`rc_device_metrics_*`) archives so trends and charts populate right away.
+- Automatically backfills initial history on first install from Hubitat's built-in device event logs so trends and charts populate right away, while reading and writing strictly its own `rc_battery_monitor_history.json.gz` archive.
 
 ### 2. Modular App & `#include` Library Architecture
 - Split across `Hub_Battery_Monitor.groovy` and 3 `#include` libraries (`HubBatteryMonitorCore`, `HubBatteryMonitorUI`, `HubBatteryMonitorJS`) for fast compilation, clean state separation, and immutable cached `/api/asset` CSS/JS delivery.
@@ -62,7 +62,7 @@
 
 | Resource | Footprint & Bounds |
 | :--- | :--- |
-| **Code & HPM Bundle Size** | `1` App + `3` `#include` Libraries — **`569 KB`** Groovy source (`10,111` lines; **`~123 KB`** compressed HPM library `.zip`) |
+| **Code & HPM Bundle Size** | `1` App + `3` `#include` Libraries — **`564 KB`** Groovy source (`9,997` lines; **`~122 KB`** compressed HPM library `.zip`) |
 | **File Manager Disk Storage** | **`~2–8 KB` total** (`rc_battery_monitor_history.json.gz`, GZIP-compressed) for `30–80` battery devices across a full year (bounded at `2,500` history points and `16` swap events per device; `365`-day default retention, configurable `1–3,650` days) |
 | **App `state` & Steady-State RAM** | **`~10–35 KB`** app `state` (device metadata & alert maps capped at `500` entries); UI bundle cache capped at `32` entries (`~220 KB` when active). *Platform compile note:* HPM install/update expands committed JVM memory (`freeOSMemory`) by `~15–25 MB` during `groovyc` compilation |
 | **Background CPU & Timers** | Event-driven on `battery` reports + `1` lightweight scheduled health/summary check (zero 1-minute polling loops; background dashboard tab polling pauses automatically when hidden) |

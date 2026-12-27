@@ -14,7 +14,7 @@ import java.util.zip.GZIPOutputStream
 
 @Field static ConcurrentHashMap<String, String> STATIC_ASSET_CACHE = new ConcurrentHashMap<String, String>()
 @Field static ConcurrentHashMap<String, Object> HISTORY_RUNTIME_CACHE = new ConcurrentHashMap<String, Object>()
-@Field static final String APP_VERSION = "1.1.2"
+@Field static final String APP_VERSION = "1.1.3"
 @Field static final String STATIC_BUNDLE_VERSION = "hbm63"
 @Field static final Boolean FEATURE_SHOW_BATTERY_TYPE = false
 @Field static final int DEFAULT_REPLACEMENT_BADGE_DAYS = 3
@@ -90,7 +90,6 @@ import java.util.zip.GZIPOutputStream
 @Field static final Pattern SAFE_BATTERY_TYPE_PATTERN = ~/^[\p{L}0-9 +\/._()-]{0,28}$/
 @Field static final Pattern SUMMARY_HOUR_PATTERN = ~/^(?:[01]\d|2[0-3]):[0-5]\d$/
 @Field static final Pattern MULTI_NEWLINE_PATTERN = ~/\n{3,}/
-@Field static final Pattern DEVICE_GRAPHING_FILE_PATTERN = ~/^rc_device_metrics_\d{4}-\d{2}-\d{2}\.json(?:\.gz)?$/
 
 definition(
     name: "Hub Battery Monitor",
@@ -99,7 +98,7 @@ definition(
     description: "Clean UI2 battery and stale-activity monitor with automatic battery device discovery, Low & Critical thresholds, and independent configurable scheduled summaries and immediate critical alerts.",
     category: "Utility",
     menu: "Apps",
-    version: "1.1.2",
+    version: "1.1.3",
     iconUrl: "",
     iconX2Url: "",
     installOnOpen: true,

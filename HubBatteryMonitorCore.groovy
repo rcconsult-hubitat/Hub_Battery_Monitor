@@ -1795,12 +1795,6 @@ synchronized Map ensureBatteryHistoryInitialized(List<Object> monitoredDevices =
         }
     }
 
-    if (!newlyBackfilledIds.isEmpty() && store.fileExisted) {
-        if (importBatteryPointsFromDeviceGraphingFiles(120, new LinkedHashSet<String>(newlyBackfilledIds)) > 0) {
-            didSeedAny = true
-        }
-    }
-
     if (didSeedAny) {
         store.dirty = true
         if (!store.fileExisted) {
@@ -1834,111 +1828,6 @@ void runInitialHistoryBackfillAsync() {
     runFullBatteryHistoryBackfillNow()
 }
 
-synchronized int importBatteryPointsFromDeviceGraphingFiles(int maxFilesToScan = 120, Set<String> onlyDeviceIds = null) {
-    List<Object> poolDevs = getAllPoolBatteryDevicesSorted()
-    if (poolDevs.isEmpty()) return 0
-    Set<String> wantedIds = new LinkedHashSet<String>()
-    poolDevs.each { def d ->
-        String id = d?.id?.toString()?.trim()
-        if (id && (onlyDeviceIds == null || onlyDeviceIds.isEmpty() || onlyDeviceIds.contains(id))) {
-            wantedIds.add(id)
-        }
-    }
-    if (wantedIds.isEmpty()) return 0
-
-    List<String> metricFiles = new ArrayList<String>()
-    try {
-        def allFiles = getHubFiles()
-        if (allFiles instanceof Collection) {
-            for (def f : (Collection) allFiles) {
-                String fn = (f?.name ?: "").toString().trim()
-                if (DEVICE_GRAPHING_FILE_PATTERN.matcher(fn).matches()) {
-                    metricFiles.add(fn)
-                }
-            }
-        }
-    } catch (Exception e) {
-        debugLog("Shared graphing archive scan note: ${sanitizeLogMessage(e.message ?: e.class.simpleName)}")
-        return 0
-    }
-    if (metricFiles.isEmpty()) return 0
-
-    metricFiles.sort()
-    if (metricFiles.size() > maxFilesToScan) {
-        metricFiles = metricFiles.subList(metricFiles.size() - maxFilesToScan, metricFiles.size())
-    }
-
-    Map store = getOrLoadHistoryCacheMap()
-    Map<String, List<List<Long>>> seriesMap = (Map<String, List<List<Long>>>) store.series
-    long cutoffSec = Math.max(0L, (long) (now() / 1000L) - ((long) getHistoryRetentionDays() * 86400L))
-    int importedPts = 0
-    JsonSlurper slurper = new JsonSlurper()
-
-    for (String fn : metricFiles) {
-        try {
-            byte[] raw = downloadHubFile(fn)
-            if (raw == null || raw.length == 0) continue
-            String content
-            if (fn.endsWith(".gz") || (raw.length >= 2 && raw[0] == (byte) 0x1F && raw[1] == (byte) 0x8B)) {
-                GZIPInputStream gzis = new GZIPInputStream(new ByteArrayInputStream(raw))
-                ByteArrayOutputStream baos = new ByteArrayOutputStream(Math.max(1024, raw.length * 3))
-                try {
-                    byte[] buf = new byte[4096]
-                    int r
-                    while ((r = gzis.read(buf)) > 0) baos.write(buf, 0, r)
-                } finally {
-                    try { gzis.close() } catch (Exception ignored) {}
-                }
-                content = new String(baos.toByteArray(), "UTF-8")
-            } else {
-                content = new String(raw, "UTF-8")
-            }
-            if (content && content.startsWith("\uFEFF")) content = content.substring(1)
-            if (!content || !content.contains("_battery")) continue
-
-            for (String line : content.split(/\r?\n/)) {
-                if (!line || !line.contains("_battery")) continue
-                def obj = slurper.parseText(line)
-                if (!(obj instanceof Map)) continue
-                Map m = (Map) obj
-                Long epMs = (m.epoch instanceof Number) ? ((Number) m.epoch).longValue() : ((m.t instanceof Number) ? ((Number) m.t).longValue() : null)
-                if (epMs == null || epMs <= 0L) continue
-                long epSec = (epMs > 100000000000L) ? (long) (epMs / 1000L) : epMs
-                if (epSec < cutoffSec) continue
-                m.each { def k, def v ->
-                    String ks = (k ?: "").toString()
-                    if (ks.startsWith("s_") && ks.endsWith("_battery")) {
-                        String dId = ks.substring(2, ks.length() - 8)
-                        if (wantedIds.contains(dId)) {
-                            Integer pv = (v instanceof Map) ? parseIntOrNull(((Map) v).latest ?: ((Map) v).v) : parseIntOrNull(v)
-                            if (pv != null) {
-                                List<List<Long>> pts = seriesMap.get(dId)
-                                if (pts == null) {
-                                    if (seriesMap.size() >= MAX_DEVICE_META_ENTRIES) return
-                                    pts = new ArrayList<List<Long>>()
-                                    seriesMap.put(dId, pts)
-                                }
-                                appendPointIntoSeriesList(pts, epSec, pv)
-                                importedPts++
-                            }
-                        }
-                    }
-                }
-            }
-        } catch (Exception eFile) {
-            debugLog("Shared archive parse note for ${fn}: ${sanitizeLogMessage(eFile.message ?: eFile.class.simpleName)}")
-        }
-    }
-
-    if (importedPts > 0) {
-        seriesMap.values().each { List<List<Long>> pts -> trimDeviceHistoryList(pts, cutoffSec) }
-        store.dirty = true
-        flushBatteryHistoryToDisk()
-        infoLog("Imported ${importedPts} historical battery data point(s) from shared Hub Device Graphing archives.")
-    }
-    return importedPts
-}
-
 synchronized Map runFullBatteryHistoryBackfillNow() {
     List<Object> devs = getAllPoolBatteryDevicesSorted()
     Map store = getOrLoadHistoryCacheMap()
@@ -1961,7 +1850,6 @@ synchronized Map runFullBatteryHistoryBackfillNow() {
         }
         evtTouches += backfillSingleDeviceEventsIntoList(dev, pts, startDate, cutoffSec, nowMs)
     }
-    int sharedPts = importBatteryPointsFromDeviceGraphingFiles(365)
     pruneBatteryHistoryToRetention(false)
     flushBatteryHistoryToDisk()
 
@@ -1972,7 +1860,6 @@ synchronized Map runFullBatteryHistoryBackfillNow() {
         ok                  : true,
         devicesScanned      : devs.size(),
         eventPointsProcessed: evtTouches,
-        sharedArchivePoints : sharedPts,
         totalStoredPoints   : totalPts,
         retentionDays       : getHistoryRetentionDays()
     ]
