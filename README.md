@@ -58,6 +58,17 @@
 
 ---
 
+## Hub Footprint, Memory & Storage
+
+| Resource | Footprint & Bounds |
+| :--- | :--- |
+| **Code & HPM Bundle Size** | `1` App + `3` `#include` Libraries — **`569 KB`** Groovy source (`10,111` lines; **`~123 KB`** compressed HPM library `.zip`) |
+| **File Manager Disk Storage** | **`~2–8 KB` total** (`rc_battery_monitor_history.json.gz`, GZIP-compressed) for `30–80` battery devices across a full year (bounded at `2,500` history points and `16` swap events per device; `365`-day default retention, configurable `1–3,650` days) |
+| **App `state` & Steady-State RAM** | **`~10–35 KB`** app `state` (device metadata & alert maps capped at `500` entries); UI bundle cache capped at `32` entries (`~220 KB` when active). *Platform compile note:* HPM install/update expands committed JVM memory (`freeOSMemory`) by `~15–25 MB` during `groovyc` compilation |
+| **Background CPU & Timers** | Event-driven on `battery` reports + `1` lightweight scheduled health/summary check (zero 1-minute polling loops; background dashboard tab polling pauses automatically when hidden) |
+
+---
+
 ## Installation
 
 ### Via Hubitat Package Manager (Recommended)
@@ -90,6 +101,14 @@
 | **Excluded Battery Devices** | **Auto-Exclude Disabled Devices & Manual Exclusions** | `On` / None | Automatically skips disabled Hubitat devices and lets you filter, toggle, or bulk-exclude specific spare, Hub Mesh, or mains-backed devices in one click. |
 | **Security & OAuth Token** | **Regenerate OAuth Token** | — | Immediately rotates both the OAuth `access_token` and write `editor_key`, invalidating previously issued URLs/sessions. |
 | **Logging** | **Enable Info Logging / Enable Debug Logging** | `On` / `Off` | Operational info summaries (`On`) and verbose diagnostic logging with automatic 30-minute shutoff (`Off`). |
+
+---
+
+## Troubleshooting, Upgrades & Data Preservation
+
+- **In-Place HPM Upgrades**: Updating via Hubitat Package Manager preserves all monitored device selections, exclusions, battery type overrides, thresholds, OAuth dashboard URLs, and historical battery archives automatically. See [CHANGELOG.md](CHANGELOG.md) for release history.
+- **Uninstallation & Data Preservation**: Removing the app cleanly unschedules timers, unsubscribes device events, and clears static caches and app `state` while **intentionally leaving `rc_battery_monitor_history.json.gz` intact in Hubitat File Manager** so battery drain trends and swap dates are never lost on reinstall (delete manually in **Settings → File Manager** only if you want to wipe historical data).
+- **Dashboard Embeds, TLS & Hub Login Security**: Standalone `/fullscreen` and `/svg` OAuth endpoints work with or without Hub Login Security (`HUBSESSION`) and generate origin-relative URLs compatible with both `http://` and `https://` (HTTPS-Only / self-signed hub TLS). If a dashboard tile returns `401 Unauthorized` after manually rotating the OAuth token in Configuration, update the tile URL with the new `access_token`.
 
 ---
 
