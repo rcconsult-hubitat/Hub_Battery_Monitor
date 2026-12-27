@@ -103,7 +103,7 @@ Sends an instant push notification the moment a monitored battery drops to or be
 All `capability.battery` devices on your hub are monitored automatically, including sensors paired in the future. Use this section when you want to omit spare, seasonal, or mains-backed backup-battery devices:
 
 - **Automatically exclude disabled Hubitat devices**: Enabled (`On`) by default—any device marked *Disabled* in Hubitat's **Devices** list is skipped automatically from KPI counts, tables, and alerts.
-- **Excluded Battery Devices Picker**: Search and toggle specific battery devices to exclude them manually while keeping automatic discovery active for everything else.
+- **Excluded Battery Devices Picker & 1-Click Filtered Bulk Actions**: Search by device name, `#DeviceID`, or room and toggle individual devices, or use **Exclude All / Exclude Filtered (N)** and **Include All / Include Filtered (N)** to exclude or restore all matching devices in one click (updating both the inner picker pill and outer accordion summary badge live). Whenever duplicate device names exist on the hub, a clickable `(#DeviceID)` link appears next to each row to open that Hubitat device page directly in a new tab.
 
 ---
 

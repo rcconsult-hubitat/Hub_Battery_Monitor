@@ -27,6 +27,9 @@ String getParentMainControllerJs() {
   if (typeof window._rcBatteryMonitorSpaCleanup === "function") {
     try { window._rcBatteryMonitorSpaCleanup(); } catch (eClean) {}
   }
+  if (typeof window._rcBatteryCfgSpaCleanup === "function") {
+    try { window._rcBatteryCfgSpaCleanup(); } catch (eCfgClean) {}
+  }
   if (typeof window._rcBatteryCompareSpaCleanup === "function") {
     try { window._rcBatteryCompareSpaCleanup(); } catch (eCmpClean) {}
   }
@@ -493,7 +496,7 @@ String getParentMainControllerJs() {
     var q = String(state.filters.search || "").trim().toLowerCase();
     if (q) {
       var typeHay = state.showBatteryType ? (" " + String(row.batteryType || "")) : "";
-      var hay = (String(row.name || "") + " " + String(row.room || "") + " " + String(row.deviceType || "") + typeHay + " " + String(row.statusLabel || "") + " " + String(row.driver || "")).toLowerCase();
+      var hay = (String(row.name || "") + " #" + String(row.id || "") + " " + String(row.room || "") + " " + String(row.deviceType || "") + typeHay + " " + String(row.statusLabel || "") + " " + String(row.driver || "")).toLowerCase();
       if (hay.indexOf(q) === -1) return false;
     }
     return true;
@@ -955,7 +958,7 @@ String getParentMainControllerJs() {
 
       // 2. Device column
       var tdDev = document.createElement("td");
-      var tipParts = ["Click to view battery history graph"];
+      var tipParts = ["Click to view battery history graph", "Device #" + r.id];
       if (r.driver) tipParts.push("Driver: " + r.driver);
       var devTip = ' title="' + esc(tipParts.join(" · ")) + '"';
       tdDev.innerHTML = '<button type="button" class="hbm-dev-link" data-open-graph-id="' + esc(r.id) + '"' + devTip + '>' + esc(r.name) + '</button>';
@@ -1435,7 +1438,6 @@ String getParentMainControllerJs() {
   function openSingleDeviceGraphModal(devId) {
     var row = state.devices.find(function(d) { return String(d.id) === String(devId); });
     if (!row) return;
-    graphState.mode = "single";
     graphState.singleDeviceId = String(row.id);
     graphState.curveMode = String((state.data && state.data.graphSmoothing) || "smooth");
     graphState.yScaleMode = String((state.data && state.data.graphYScale) || "adjusted");
@@ -1782,6 +1784,12 @@ String getConfigPageControllerJs() {
   if (typeof window._rcBatteryCfgSpaCleanup === "function") {
     try { window._rcBatteryCfgSpaCleanup(); } catch (eCfgClean) {}
   }
+  if (typeof window._rcBatteryMonitorSpaCleanup === "function") {
+    try { window._rcBatteryMonitorSpaCleanup(); } catch (eMainClean) {}
+  }
+  if (typeof window._rcBatteryCompareSpaCleanup === "function") {
+    try { window._rcBatteryCompareSpaCleanup(); } catch (eCmpClean) {}
+  }
 
   BOOT = BOOT || {};
   var poolCatalog = Array.isArray(BOOT.poolCatalog) ? BOOT.poolCatalog : [];
@@ -1936,10 +1944,24 @@ String getConfigPageControllerJs() {
             var id = Array.isArray(r) ? String(r[0] || "").trim() : String((r && r.id) || "").trim();
             var nm = Array.isArray(r) ? String(r[1] || "").trim() : String((r && (r.label || r.displayName || r.name)) || "").trim();
             var rm = (!Array.isArray(r) && r && r.roomName) ? String(r.roomName).trim() : String(roomsById[id] || "");
-            if (id) list.push({ id: id, name: nm || "Unnamed Device", room: rm });
+            if (id) list.push({ id: id, name: nm || "Unnamed Device", room: rm, isDup: false });
           });
         }
-        list.sort(function(a, b) { return natCmp(a.name, b.name); });
+        var nameCounts = {};
+        list.forEach(function(it) {
+          var nk = String(it.name || "").trim().toLowerCase();
+          nameCounts[nk] = (nameCounts[nk] || 0) + 1;
+        });
+        list.forEach(function(it) {
+          var nk = String(it.name || "").trim().toLowerCase();
+          if (nameCounts[nk] > 1 && it.name.indexOf("(#" + it.id + ")") === -1) {
+            it.isDup = true;
+          }
+        });
+        list.sort(function(a, b) {
+          var c = natCmp(a.name, b.name);
+          return c !== 0 ? c : natCmp(a.id, b.id);
+        });
         return list;
       })
       .catch(function(err) {
@@ -1981,21 +2003,59 @@ String getConfigPageControllerJs() {
       if (id) selectedSet[String(id)] = true;
     });
 
+    var isExcludePicker = (badgeNoun === "excluded");
     host.innerHTML = '<div class="rc-cfg-picker-box">' +
       '<div class="rc-cfg-picker-top">' +
         '<div class="hbm-search-wrap" style="max-width:260px;">' +
           '<i class="fa-regular fa-magnifying-glass hbm-search-ico"></i>' +
           '<input type="text" class="p-inputtext p-component hbm-search-input rc-picker-q" placeholder="Filter devices...">' +
         '</div>' +
-        '<span class="rc-meta-pill rc-picker-cnt">Loading...</span>' +
+        '<div class="flex flex-wrap align-items-center gap-2">' +
+          '<button type="button" class="p-button p-component reliability-action-button p-button-rounded rc-sensor-mini-btn white-space-nowrap rc-picker-bulk-on" disabled><span class="p-button-label">' + (isExcludePicker ? "Exclude All" : "Select All") + '</span></button>' +
+          '<button type="button" class="p-button p-component reliability-action-button p-button-rounded rc-sensor-mini-btn white-space-nowrap rc-picker-bulk-off" disabled><span class="p-button-label">' + (isExcludePicker ? "Include All" : "Clear All") + '</span></button>' +
+          '<span class="rc-meta-pill rc-picker-cnt">Loading...</span>' +
+        '</div>' +
       '</div>' +
       '<div class="rc-cfg-picker-list"><div class="text-sm text-500 p-2">Loading devices...</div></div>' +
     '</div>';
 
     var qInput = host.querySelector(".rc-picker-q");
+    var bulkOnBtn = host.querySelector(".rc-picker-bulk-on");
+    var bulkOffBtn = host.querySelector(".rc-picker-bulk-off");
     var cntBadge = host.querySelector(".rc-picker-cnt");
     var listBox = host.querySelector(".rc-picker-list") || host.querySelector(".rc-cfg-picker-list");
     var allItems = [];
+
+    function getFilteredItems() {
+      var q = String((qInput && qInput.value) || "").trim().toLowerCase();
+      return allItems.filter(function(it) {
+        if (!q) return true;
+        var hay = includeRoomPill ? (it.name + " #" + it.id + " " + (it.room || "")) : (it.name + " #" + it.id);
+        return hay.toLowerCase().indexOf(q) >= 0;
+      });
+    }
+
+    function syncBulkButtonsUi(shownList) {
+      var q = String((qInput && qInput.value) || "").trim();
+      var hasFilter = q.length > 0;
+      var shown = Array.isArray(shownList) ? shownList : getFilteredItems();
+      var onInShown = 0;
+      shown.forEach(function(it) { if (selectedSet[it.id]) onInShown++; });
+      if (bulkOnBtn) {
+        var onLbl = bulkOnBtn.querySelector(".p-button-label") || bulkOnBtn;
+        onLbl.textContent = isExcludePicker
+          ? (hasFilter ? ("Exclude Filtered (" + shown.length + ")") : "Exclude All")
+          : (hasFilter ? ("Select Filtered (" + shown.length + ")") : "Select All");
+        bulkOnBtn.disabled = (shown.length === 0 || onInShown === shown.length);
+      }
+      if (bulkOffBtn) {
+        var offLbl = bulkOffBtn.querySelector(".p-button-label") || bulkOffBtn;
+        offLbl.textContent = isExcludePicker
+          ? (hasFilter ? ("Include Filtered (" + onInShown + ")") : "Include All")
+          : (hasFilter ? ("Clear Filtered (" + onInShown + ")") : "Clear All");
+        bulkOffBtn.disabled = (shown.length === 0 || onInShown === 0);
+      }
+    }
 
     function flushSelection() {
       var activeIds = Object.keys(selectedSet).filter(function(k) { return selectedSet[k]; });
@@ -2009,15 +2069,12 @@ String getConfigPageControllerJs() {
         BOOT.excludedIds = activeIds;
         if (typeof refreshExcludedSectionBadge === "function") refreshExcludedSectionBadge();
       }
+      if (allItems.length > 0) syncBulkButtonsUi();
     }
 
     function renderRows() {
-      var q = String((qInput && qInput.value) || "").trim().toLowerCase();
-      var shown = allItems.filter(function(it) {
-        if (!q) return true;
-        var hay = includeRoomPill ? (it.name + " " + (it.room || "")) : it.name;
-        return hay.toLowerCase().indexOf(q) >= 0;
-      });
+      var shown = getFilteredItems();
+      syncBulkButtonsUi(shown);
       if (allItems.length === 0) {
         listBox.innerHTML = '<div class="text-sm text-500 p-2">' + esc(emptyMsg) + '</div>';
         return;
@@ -2031,18 +2088,28 @@ String getConfigPageControllerJs() {
         var isOn = Boolean(selectedSet[it.id]);
         var row = document.createElement("div");
         row.className = "rc-cfg-dev-row";
+        row.title = "Device #" + it.id;
         var roomPill = !includeRoomPill
           ? ""
           : (it.room
               ? ('<span class="rc-meta-pill rc-meta-room"><i class="fa-regular fa-bed-front"></i>' + esc(it.room) + '</span>')
               : '<span class="rc-meta-pill rc-meta-room is-unassigned">Unassigned</span>');
+        var dupIdHtml = it.isDup
+          ? ('<a href="/device/edit/' + esc(it.id) + '" target="_blank" rel="noopener" class="rc-cfg-dup-id-link" title="Open Hubitat device #' + esc(it.id) + ' in new tab">(#' + esc(it.id) + ')</a>')
+          : "";
+        var ariaName = it.isDup ? (it.name + " (#" + it.id + ")") : it.name;
         row.innerHTML = '<div class="flex align-items-center gap-2 min-w-0">' +
           '<div class="p-inputswitch p-component p-inputswitch-fixed-width' + (isOn ? " p-highlight" : "") + '" data-pc-name="inputswitch" data-pc-section="root" data-p-highlight="' + (isOn ? "true" : "false") + '" style="position:relative;">' +
-            '<input type="checkbox" role="switch" class="p-inputswitch-input" aria-label="' + esc(it.name) + '" aria-checked="' + (isOn ? "true" : "false") + '"' + (isOn ? " checked" : "") + '>' +
+            '<input type="checkbox" role="switch" class="p-inputswitch-input" aria-label="' + esc(ariaName) + '" aria-checked="' + (isOn ? "true" : "false") + '"' + (isOn ? " checked" : "") + '>' +
             '<span class="p-inputswitch-slider" data-pc-section="slider"></span>' +
           '</div>' +
           '<span class="text-base text-900 ml-1" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + esc(it.name) + '</span>' +
+          dupIdHtml +
         '</div>' + roomPill;
+        var dupLink = row.querySelector(".rc-cfg-dup-id-link");
+        if (dupLink) {
+          dupLink.addEventListener("click", function(e) { e.stopPropagation(); });
+        }
         var sw = row.querySelector(".p-inputswitch");
         var swCb = row.querySelector(".p-inputswitch-input");
         function applyRowState(nextOn) {
@@ -2077,16 +2144,43 @@ String getConfigPageControllerJs() {
       qInput.addEventListener("input", renderRows);
       qInput.addEventListener("keydown", function(e) { if (e.key === "Enter") { e.preventDefault(); e.stopPropagation(); } });
     }
+    if (bulkOnBtn) {
+      bulkOnBtn.addEventListener("click", function(e) {
+        e.preventDefault();
+        e.stopPropagation();
+        var shown = getFilteredItems();
+        if (shown.length === 0) return;
+        shown.forEach(function(it) { selectedSet[it.id] = true; });
+        if (inputName === "notificationDevices") markNotifyDevicesConfiguredDom();
+        flushSelection();
+        renderRows();
+      });
+    }
+    if (bulkOffBtn) {
+      bulkOffBtn.addEventListener("click", function(e) {
+        e.preventDefault();
+        e.stopPropagation();
+        var shown = getFilteredItems();
+        if (shown.length === 0) return;
+        shown.forEach(function(it) { delete selectedSet[it.id]; });
+        if (inputName === "notificationDevices") markNotifyDevicesConfiguredDom();
+        flushSelection();
+        renderRows();
+      });
+    }
 
     flushSelection();
     var roomsTask = includeRoomPill ? ensureAllHubRoomsLoaded() : Promise.resolve(roomsById);
     Promise.all([roomsTask, fetchCapDevices(capName)]).then(function(resArr) {
       var items = resArr[1] || [];
-      if (includeRoomPill) {
-        items.forEach(function(it) {
-          if (!it.room && roomsById[it.id]) it.room = String(roomsById[it.id]).trim();
-        });
-      }
+      var validMap = {};
+      items.forEach(function(it) {
+        validMap[it.id] = true;
+        if (includeRoomPill && !it.room && roomsById[it.id]) it.room = String(roomsById[it.id]).trim();
+      });
+      Object.keys(selectedSet).forEach(function(k) {
+        if (!validMap[k]) delete selectedSet[k];
+      });
       var autoSelectedDefaults = false;
       if (inputName === "notificationDevices" && BOOT.notifyConfigured !== true && items.length > 0) {
         items.forEach(function(it) { selectedSet[it.id] = true; });
@@ -2581,6 +2675,18 @@ String getConfigPageControllerJs() {
     }
   }
 
+  function formatExcludedConfigBadge(manualCnt, autoDisOn) {
+    return manualCnt + " excluded · " + (autoDisOn ? "Disabled auto-excluded" : "Disabled included");
+  }
+
+  function refreshExcludedSectionBadge() {
+    var eCnt = Array.isArray(BOOT.excludedIds) ? BOOT.excludedIds.length : 0;
+    var disEl = document.querySelector('input[type="checkbox"][name="settings[excludeDisabledDevices]"], input[type="checkbox"][name="excludeDisabledDevices"], input[type="checkbox"][id*="excludeDisabledDevices"]');
+    var autoDis = disEl ? Boolean(disEl.checked) : (BOOT.excludeDisabledDevices !== false);
+    var exBadge = document.querySelector('details[data-sec-key="excluded battery devices (optional)"] > summary .rc-cfg-acc-badge');
+    if (exBadge) exBadge.textContent = formatExcludedConfigBadge(eCnt, autoDis);
+  }
+
   function applyConfigLayout() {
     if (isMutating) return;
     isMutating = true;
@@ -2674,18 +2780,6 @@ String getConfigPageControllerJs() {
         var f = Math.max(0.1, Number(fastWk || 2.0));
         var d = Math.max(0.05, Math.min(Math.max(0.05, f - 0.05), Number(drainWk || 0.25)));
         return "Low <= " + low + "% · Crit <= " + crit + "% · Stale > " + stale + "h · " + (rd > 0 ? ("New " + rd + "d") : "New Off") + " · Fast >= " + formatTrendRateNum(f) + "%/wk · Drain >= " + formatTrendRateNum(d) + "%/wk";
-      }
-
-      function formatExcludedConfigBadge(manualCnt, autoDisOn) {
-        return manualCnt + " excluded · " + (autoDisOn ? "Disabled auto-excluded" : "Disabled included");
-      }
-
-      function refreshExcludedSectionBadge() {
-        var eCnt = Array.isArray(BOOT.excludedIds) ? BOOT.excludedIds.length : 0;
-        var disEl = document.querySelector('input[type="checkbox"][name="settings[excludeDisabledDevices]"], input[type="checkbox"][name="excludeDisabledDevices"], input[type="checkbox"][id*="excludeDisabledDevices"]');
-        var autoDis = disEl ? Boolean(disEl.checked) : (BOOT.excludeDisabledDevices !== false);
-        var exBadge = document.querySelector('details[data-sec-key="excluded battery devices (optional)"] > summary .rc-cfg-acc-badge');
-        if (exBadge) exBadge.textContent = formatExcludedConfigBadge(eCnt, autoDis);
       }
 
       function getInitialBadgeForSection(secKey) {
@@ -3204,6 +3298,12 @@ String getComparePageControllerJs() {
   if (typeof window._rcBatteryCompareSpaCleanup === "function") {
     try { window._rcBatteryCompareSpaCleanup(); } catch (eClean) {}
   }
+  if (typeof window._rcBatteryMonitorSpaCleanup === "function") {
+    try { window._rcBatteryMonitorSpaCleanup(); } catch (eMainClean) {}
+  }
+  if (typeof window._rcBatteryCfgSpaCleanup === "function") {
+    try { window._rcBatteryCfgSpaCleanup(); } catch (eCfgClean) {}
+  }
 
   BOOT = BOOT || {};
   var snap = BOOT.initialData || {};
@@ -3265,17 +3365,6 @@ String getComparePageControllerJs() {
     var base = String(BOOT.apiBase || ("/apps/api/" + BOOT.appId));
     var sep = path.indexOf("?") >= 0 ? "&" : "?";
     return base + path + sep + "access_token=" + encodeURIComponent(String(BOOT.accessToken || ""));
-  }
-
-  function showCmpStatus(msg, isError) {
-    var box = el("cmpInlineSaveStatusTxt");
-    if (!box) return;
-    if (box._cmpTimer) clearTimeout(box._cmpTimer);
-    box.textContent = String(msg || "");
-    box.style.color = isError ? "var(--red-600, #dc2626)" : "var(--green-600, #16a34a)";
-    if (msg) {
-      box._cmpTimer = setTimeout(function() { box.textContent = ""; }, 3400);
-    }
   }
 
   function lookupDevTypeIcon(lbl) {
@@ -3389,7 +3478,7 @@ String getComparePageControllerJs() {
 
     var q = String(f.search || "").trim().toLowerCase();
     if (q) {
-      var hay = (String(row.name || "") + " " + String(row.room || "") + " " + String(row.deviceType || "") + " " + String(row.statusLabel || "") + " " + String(row.driver || "")).toLowerCase();
+      var hay = (String(row.name || "") + " #" + String(row.id || "") + " " + String(row.room || "") + " " + String(row.deviceType || "") + " " + String(row.statusLabel || "") + " " + String(row.driver || "")).toLowerCase();
       if (hay.indexOf(q) === -1) return false;
     }
     return true;

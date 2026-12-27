@@ -14,8 +14,8 @@ import java.util.zip.GZIPOutputStream
 
 @Field static ConcurrentHashMap<String, String> STATIC_ASSET_CACHE = new ConcurrentHashMap<String, String>()
 @Field static ConcurrentHashMap<String, Object> HISTORY_RUNTIME_CACHE = new ConcurrentHashMap<String, Object>()
-@Field static final String APP_VERSION = "1.1.1"
-@Field static final String STATIC_BUNDLE_VERSION = "hbm61"
+@Field static final String APP_VERSION = "1.1.2"
+@Field static final String STATIC_BUNDLE_VERSION = "hbm63"
 @Field static final Boolean FEATURE_SHOW_BATTERY_TYPE = false
 @Field static final int DEFAULT_REPLACEMENT_BADGE_DAYS = 3
 @Field static final int DEFAULT_REPLACEMENT_JUMP_PCT = 20
@@ -99,7 +99,7 @@ definition(
     description: "Clean UI2 battery and stale-activity monitor with automatic battery device discovery, Low & Critical thresholds, and independent configurable scheduled summaries and immediate critical alerts.",
     category: "Utility",
     menu: "Apps",
-    version: "1.1.1",
+    version: "1.1.2",
     iconUrl: "",
     iconX2Url: "",
     installOnOpen: true,
@@ -299,8 +299,6 @@ void updated() {
 void initialize() {
     ensureInitialInstallDefaults()
     unschedule("logsOff")
-    unschedule("importSharedDeviceGraphingArchivesAsync")
-    state?.remove("importedSharedGraphArchives")
     state?.remove("lastSyncedDrainingBoundary")
     try { app.removeSetting("stableMaxRatePerWeek") } catch (Exception ignored) {}
     if (isDebugEnabled()) {
@@ -333,7 +331,7 @@ void uninstalled() {
             }
         }
     } catch (Exception e) { debugLog("Uninstall childDevices enumeration note: ${sanitizeLogMessage(e.message ?: e.class.simpleName)}") }
-    pruneStaleStaticCaches()
+    STATIC_ASSET_CACHE.clear()
     String appCacheKey = getHistoryRuntimeCacheKey()
     HISTORY_RUNTIME_CACHE.remove(appCacheKey)
     try { state.clear() } catch (Exception e) { debugLog("Uninstall state.clear note: ${sanitizeLogMessage(e.message ?: e.class.simpleName)}") }

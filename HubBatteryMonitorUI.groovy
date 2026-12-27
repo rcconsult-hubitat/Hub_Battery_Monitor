@@ -472,7 +472,7 @@ ${headBlock}
           <span class="block font-semibold text-base text-900 mb-2">Overview &amp; Quick Guide</span>
           <span class="block text-sm text-600 line-height-3 mb-2">Monitor battery percentages and silent/stale device activity across all battery-powered hub devices in one clean UI2 table.</span>
           <ol class="mt-2 pt-2 pl-4 mb-0 text-sm text-900 line-height-3 border-top-1 surface-border">
-            <li class="mb-1"><strong>Automatic Battery Discovery:</strong> All <code>capability.battery</code> devices on your hub are discovered and included automatically (including newly paired sensors). Click <strong>Configure</strong> (or the gear icon) to automatically exclude disabled Hubitat devices or manually exclude specific devices.</li>
+            <li class="mb-1"><strong>Automatic Battery Discovery:</strong> All <code>capability.battery</code> devices on your hub are discovered and included automatically (including newly paired sensors, with automatic <code>(#DeviceID)</code> disambiguation whenever duplicate device names exist). Click <strong>Configure</strong> (or the gear icon) to automatically exclude disabled Hubitat devices or filter and bulk-exclude specific devices.</li>
             <li class="mb-1"><strong>Customizable Status &amp; Trend Boundaries:</strong> Open <strong>Configure &rarr; Status and Trend Boundaries</strong> to customize <strong>OK / Low / Critical</strong> percentages, <strong>Stale / Offline</strong> hours, <strong>&middot; New</strong> replacement mark duration &amp; jump detection thresholds, <strong>Fast Drain / Draining / Stable</strong> discharge boundaries, and <strong>Collecting</strong> warm-up days. Open views auto-refresh once per minute.</li>
             <li class="mb-1"><strong>In-Header Filtering, Drain Trend &amp; Battery History Graphs:</strong> Click any KPI card above, hover any <strong>Trend</strong> (or <strong>&middot; New</strong> Status) pill to inspect its outlier-proof drain breakdown and swap details, filter or sort inside any column header, click any <strong>Device</strong> name or <strong>Graph</strong> sparkline/button to open its history curve (with <strong>Latest year / Latest month / Latest week</strong> range selector, top-right <strong>Latest trend</strong>, battery-swap annotations, and dashed Critical forecast line), or click <strong>Compare</strong> in the <strong>Graph</strong> column header.</li>
             <li><strong>Configurable Summary &amp; Critical Alert Templates:</strong> Enable a <strong>Scheduled Summary</strong>, an <strong>Immediate Critical Alert</strong> (deduplicated until replaced), or both under <strong>Configure</strong>, each with its own customizable <strong>Title</strong> &amp; <strong>Main Section</strong>, status icons, <code>{variables}</code>, and live preview.</li>
@@ -888,7 +888,7 @@ Map configPage(Map params = null) {
         }
 
         section("Excluded Battery Devices (Optional)") {
-            paragraph """<div class="text-sm text-600 line-height-3">All battery-capable devices on your hub are monitored automatically by default. Automatically skip devices marked Disabled in Hubitat, or toggle specific devices below to exclude them from the table and notifications.</div>"""
+            paragraph """<div class="text-sm text-600 line-height-3">All battery-capable devices on your hub are monitored automatically by default. Automatically skip devices marked Disabled in Hubitat, or filter and toggle specific devices below (including 1-click bulk exclude for filtered matches; duplicate device names automatically show a clickable <code>(#DeviceID)</code> link to open that Hubitat device page).</div>"""
 
             input name: "excludeDisabledDevices",
                   type: "bool",
@@ -939,7 +939,8 @@ Map configPage(Map params = null) {
 
 String renderConfigPageBootstrapStyles() {
     List<Map> catalogMeta = DEVICE_POOL_CATALOG.collect { Map cat -> [input: (cat.input as String), cap: (cat.cap as String)] }
-    List<String> excludedIds = getExcludedDeviceIdSet().toList()
+    Set<String> validPoolIdSet = new LinkedHashSet<String>(getAllPoolBatteryDevicesSorted().collect { it?.id?.toString()?.trim() ?: "" }.findAll { it })
+    List<String> excludedIds = getExcludedDeviceIdSet().findAll { validPoolIdSet.contains(it) }.toList()
     List<String> notifyIds = getNotificationDeviceList().collect { it?.id?.toString() ?: "" }.findAll { it }
     Map snap = evaluateAllMonitoredDevices(false)
     List<Map> devRows = (List<Map>) (snap?.devices ?: [])
@@ -971,7 +972,7 @@ String renderConfigPageBootstrapStyles() {
         sampleRow = !withPct.isEmpty() ? withPct.min { (it.batteryPct as Integer) } : devRows[0]
     }
     Map<String, String> alertVars = buildAlertTemplateContext(
-        sampleRow ? (sampleRow.name ?: "Sample Sensor").toString() : "Sample Sensor",
+        sampleRow ? (sampleRow.rawName ?: sampleRow.name ?: "Sample Sensor").toString() : "Sample Sensor",
         sampleRow ? (sampleRow.room ?: "Unassigned").toString() : "Living Room",
         (sampleRow && sampleRow.batteryPct != null) ? (sampleRow.batteryPct as Integer) : getCriticalThresholdPct(),
         [type: (sampleRow?.batteryType ?: "CR2032")],
@@ -1061,6 +1062,8 @@ details.hubitat-accordion.rc-sub-accordion[open] > summary { border-bottom: 1px 
 .rc-cfg-picker-list { display: flex; flex-direction: column; gap: 0.5rem; max-height: 280px; overflow-y: auto; padding-right: 0.25rem; }
 .rc-cfg-dev-row { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; min-height: 2.75rem; padding: 0.5rem 0.75rem; border: 1px solid var(--surface-border, var(--border-color)); border-radius: var(--border-radius, 0.5rem); background: var(--bg-primary); cursor: pointer; user-select: none; box-sizing: border-box; }
 .rc-cfg-dev-row:hover { background: var(--surface-hover, rgba(128, 128, 128, 0.08)); }
+.rc-cfg-dup-id-link { color: var(--primary-color, #3f51b5); font-size: 0.875rem; font-weight: 600; text-decoration: none; flex-shrink: 0; }
+.rc-cfg-dup-id-link:hover { text-decoration: underline; }
 .rc-tpl-box { border: 1px solid var(--surface-border, var(--border-color)); border-radius: var(--border-radius, 0.5rem); background: var(--surface-ground, rgba(128, 128, 128, 0.04)); padding: 1.25rem; display: flex; flex-direction: column; gap: 1rem; margin: 0; }
 .rc-tpl-hdr { display: flex !important; flex-wrap: wrap !important; align-items: center !important; justify-content: space-between !important; gap: 0.5rem !important; width: 100% !important; }
 .rc-tpl-hdr > .rc-tpl-label { width: auto !important; max-width: 100% !important; flex: 1 1 auto !important; margin: 0 !important; }

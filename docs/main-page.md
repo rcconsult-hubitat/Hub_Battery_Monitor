@@ -45,7 +45,7 @@ Every row's **Status** column combines a dynamic battery level icon, classificat
 | **`· New` Badge** | Shown for `3` days after swap | Appended to the Status pill (for example, `OK · New`) whenever an upward battery replacement jump is detected (`>= +20%` standard, or `>= +8%` when starting `<= 15%` for low-voltage / rechargeable NiMH cells). **Hover or click** any `· New` pill to view a popup card with the exact replacement timestamp, detected jump (`3% → 25%`), and current level. |
 
 ### Filtering the Status Column
-Use the **Status** header control to filter by preset categories (**All**, **Low & Critical**, **Critical**, **Low**, **Stale / Offline**, **OK**, or **Recently Replaced**) or type a numeric percentage expression directly:
+Use the **Status** header control to filter by preset categories (**All**, **Attention Needed**, **Low & Critical**, **Critical**, **Low**, **Stale / Offline**, **OK**, or **Recently Replaced**) or type a numeric percentage expression directly:
 - **Comparisons**: `<=25`, `<15`, `>=80`, `>50`, `=100`, `!=100`
 - **Ranges**: `30-60` (matches any battery between `30%` and `60%` inclusive)
 - **Missing reports**: `n/a` (matches devices that have not yet reported a numeric battery percentage)
@@ -78,7 +78,7 @@ When a device is already **at or below your Critical threshold** (or at `<= 3%` 
 
 Click any column header (**Status**, **Trend**, **Device**, **Type**, **Room**, or **Last Activity**) to sort ascending or descending, or click **Reset** in the top-right corner of the **Battery Devices** card to clear all active filters and restore default alphabetical sorting:
 
-- **Device Search & Driver Filter**: Type in `Search...` to filter live by device name, room, type, or driver, or pick a specific Hubitat driver from the **All Drivers** dropdown right beside it.
+- **Device Search, `#DeviceID` & Driver Filter**: Type in `Search...` to filter live by device name, `#DeviceID`, room, type, or driver, or pick a specific Hubitat driver from the **All Drivers** dropdown right beside it. Whenever two or more devices share the exact same display name, `(#DeviceID)` is appended automatically so identical Hub Mesh or component names remain distinct.
 - **Type (Auto-Detected)**: Displays a read-only capability badge across **22** device categories (*Air Quality Sensor*, *Button / Remote*, *Carbon Monoxide Sensor*, *Contact Sensor*, *Fan*, *Garage Door*, *Illuminance Sensor*, *Light*, *Lock*, *Motion Sensor*, *Presence Sensor*, *Shade / Blind*, *Siren / Chime*, *Smoke Sensor*, *Sound / Glass Break Sensor*, *Switch / Outlet*, *Temperature Sensor*, *Thermostat*, *Valve*, *Vibration / Tilt Sensor*, *Water Leak Sensor*, and *Other*). Use **All Types** to inspect one sensor class at a time.
 - **Room**: Displays each device's assigned Hubitat Room pill and filters by room via **All Rooms**.
 - **Last Activity**: Shows clean, single-unit relative timestamps (`3 minutes ago`, `2 hours ago`, `5 days ago`, `2 weeks ago`) based on real device check-ins, with quick activity filters (`<= 1h`, `<= 6h`, `<= 24h`, `> 12h`, `> 24h`, and `Offline`).

@@ -658,8 +658,6 @@ void ensureRuntimeSchedulesAndSubscriptionsSynced() {
     if (state?.lastRuntimeSyncSig == wantSig) return
     syncTrendRateThresholdSettings()
     unschedule("logsOff")
-    unschedule("importSharedDeviceGraphingArchivesAsync")
-    state?.remove("importedSharedGraphArchives")
     state?.remove("lastSyncedDrainingBoundary")
     try { app.removeSetting("stableMaxRatePerWeek") } catch (Exception ignored) {}
     if (isDebugEnabled()) {
@@ -1032,6 +1030,11 @@ Map evaluateAllMonitoredDevices(Boolean includeTrendsAndSparklines = true) {
     TimeZone tz = location?.timeZone ?: TimeZone.getDefault()
 
     List<Object> allPool = getAllPoolBatteryDevicesSorted()
+    Map<String, Integer> poolNameCounts = new HashMap<String, Integer>()
+    for (def pd : allPool) {
+        String pName = (pd?.displayName ?: pd?.label ?: pd?.name ?: "Unnamed Battery Device").toString().trim().toLowerCase()
+        poolNameCounts.put(pName, (poolNameCounts.get(pName) ?: 0) + 1)
+    }
     Set<String> manualExcludedIds = getExcludedDeviceIdSet()
     boolean exclDisabled = isExcludeDisabledDevicesEnabled()
     int manualPoolExcludedCnt = 0
@@ -1050,7 +1053,7 @@ Map evaluateAllMonitoredDevices(Boolean includeTrendsAndSparklines = true) {
         }
         monitored.add(d)
     }
-    int totalExcludedCnt = Math.max(manualExcludedIds.size(), manualPoolExcludedCnt) + disabledOnlyExcludedCnt
+    int totalExcludedCnt = manualPoolExcludedCnt + disabledOnlyExcludedCnt
     Map historyStore = includeTrendsAndSparklines ? ensureBatteryHistoryInitialized(monitored) : getOrLoadHistoryCacheMap()
     Map<String, List> historySeriesMap = (historyStore?.series instanceof Map) ? (Map<String, List>) historyStore.series : [:]
     if (!(historyStore?.trendMemo instanceof Map)) historyStore.trendMemo = new LinkedHashMap<String, Map>()
@@ -1076,7 +1079,9 @@ Map evaluateAllMonitoredDevices(Boolean includeTrendsAndSparklines = true) {
         String id = dev?.id?.toString()?.trim()
         if (!id) continue
 
-        String name = (dev?.displayName ?: dev?.label ?: dev?.name ?: "Unnamed Battery Device").toString().trim()
+        String rawName = (dev?.displayName ?: dev?.label ?: dev?.name ?: "Unnamed Battery Device").toString().trim()
+        boolean isDupName = ((poolNameCounts.get(rawName.toLowerCase()) ?: 0) > 1) && !rawName.contains("(#${id})")
+        String name = isDupName ? "${rawName} (#${id})" : rawName
         String room = ""
         try { room = (dev?.getRoomName() ?: "").toString().trim() } catch (Exception ignored) {}
         if (room) roomSet.add(room)
@@ -1241,6 +1246,7 @@ Map evaluateAllMonitoredDevices(Boolean includeTrendsAndSparklines = true) {
         Map rowMap = [
             id                  : id,
             name                : name,
+            rawName             : rawName,
             room                : room,
             driver              : driverName,
             deviceType          : autoDevType,
@@ -1316,7 +1322,7 @@ Map evaluateAllMonitoredDevices(Boolean includeTrendsAndSparklines = true) {
         collectingMinDays         : collectMinDays,
         excludeDisabledDevices    : exclDisabled,
         excludedCount         : totalExcludedCnt,
-        manualExcludedCount   : Math.max(manualExcludedIds.size(), manualPoolExcludedCnt),
+        manualExcludedCount   : manualPoolExcludedCnt,
         disabledExcludedCount : disabledOnlyExcludedCnt,
         poolCount             : allPool.size(),
         poolIds             : allPool.collect { it?.id?.toString()?.trim() ?: "" }.findAll { it }.sort(),

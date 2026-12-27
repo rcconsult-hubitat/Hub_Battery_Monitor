@@ -2,6 +2,15 @@
 
 All notable user-facing changes to **Hub Battery Monitor** (`rcHubBatteryMonitor`) are documented in this file.
 
+## [1.1.2] - 2026-12-27
+
+### Added
+- **Duplicate-Name `(#DeviceID)` Disambiguation & `#ID` Search**: Devices sharing an identical display name (such as duplicate or orphaned Hub Mesh records) now automatically append `(#DeviceID)` across the **Battery Devices** table, **Multi-Device Compare** table, graphs, and **Excluded Battery Devices** picker (where `(#DeviceID)` links directly to `/device/edit/<id>` in a new tab), and all search boxes now match `#DeviceID`.
+- **1-Click `Exclude Filtered` / `Include Filtered` Bulk Controls**: Added **Exclude All / Exclude Filtered (N)** and **Include All / Include Filtered (N)** pill buttons directly inside **Configure -> Excluded Battery Devices (Optional)** so filtered groups of devices can be excluded or re-included in one click.
+
+### Fixed
+- **Live `Excluded Battery Devices` Accordion Badge Sync**: Fixed a configuration scope issue where toggling excluded devices updated the inner picker count without refreshing the outer accordion summary pill, pruned stale deleted device IDs from excluded device counts, and cleared static caches completely on uninstall.
+
 ## [1.1.1] - 2026-12-23
 
 ### Fixed
