@@ -1,8 +1,8 @@
-# Multi-Device Compare & Dashboard Embed URLs
-
-[← Back to Overview](../README.md) · [← Main Battery Dashboard](main-page.md) · [Configuration & Alerts →](configuration.md)
+[← Back to Overview](../README.md) · [Main Dashboard](main-page.md) · **Multi-Device Compare** · [Configuration & Alerts](configuration.md)
 
 ---
+
+# Multi-Device Compare & Dashboard Embed URLs — Hub Battery Monitor
 
 Click **Compare** in the **Graph** column header on the main dashboard to open **Battery History Comparison**—an interactive multi-device Chart.js workspace for overlaying discharge curves across sensors, comparing battery brands or firmware behavior across identical devices, and generating custom dashboard embed URLs.
 
@@ -80,4 +80,4 @@ Expand **Fullscreen and SVG Image URLs** directly beneath the comparison chart (
 
 ---
 
-[← Back to Overview](../README.md) · [← Main Battery Dashboard](main-page.md) · [Configuration & Alerts →](configuration.md)
+[← Back to Overview](../README.md) · [Main Dashboard](main-page.md) · **Multi-Device Compare** · [Configuration & Alerts](configuration.md)

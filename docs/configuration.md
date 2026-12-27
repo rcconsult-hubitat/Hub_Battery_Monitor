@@ -1,8 +1,8 @@
-# Configuration, Boundaries & Notification Templates
-
-[← Back to Overview](../README.md) · [← Main Battery Dashboard](main-page.md) · [← Multi-Device Compare](compare-page.md)
+[← Back to Overview](../README.md) · [Main Dashboard](main-page.md) · [Multi-Device Compare](compare-page.md) · **Configuration & Alerts**
 
 ---
+
+# Configuration, Boundaries & Notification Templates — Hub Battery Monitor
 
 Click **Configure** (either on the **Monitored batteries** KPI card or via the top-right gear icon) to customize battery thresholds, replacement detection, drain-rate classification, history graphing, push notifications, device exclusions, OAuth security, and logging.
 
@@ -121,4 +121,4 @@ All `capability.battery` devices on your hub are monitored automatically, includ
 
 ---
 
-[← Back to Overview](../README.md) · [← Main Battery Dashboard](main-page.md) · [← Multi-Device Compare](compare-page.md)
+[← Back to Overview](../README.md) · [Main Dashboard](main-page.md) · [Multi-Device Compare](compare-page.md) · **Configuration & Alerts**

@@ -1,8 +1,8 @@
-# Main Battery Dashboard & History Modal
-
-[← Back to Overview](../README.md) · [Multi-Device Compare →](compare-page.md) · [Configuration & Alerts →](configuration.md)
+[← Back to Overview](../README.md) · **Main Dashboard** · [Multi-Device Compare](compare-page.md) · [Configuration & Alerts](configuration.md)
 
 ---
+
+# Main Battery Dashboard & History Modal — Hub Battery Monitor
 
 The **Hub Battery Monitor** main page gives you a live, single-screen view of every battery-powered device on your Hubitat Elevation hub. New `capability.battery` sensors are discovered automatically with zero manual device selection, sorted alphabetically (`A–Z, æ, ø, å`) by default, and refreshed automatically every **60 seconds** while the page is open.
 
@@ -106,4 +106,4 @@ Click any **Device name**, inline **30-day sparkline**, or row **Graph** button 
 
 ---
 
-[← Back to Overview](../README.md) · [Multi-Device Compare →](compare-page.md) · [Configuration & Alerts →](configuration.md)
+[← Back to Overview](../README.md) · **Main Dashboard** · [Multi-Device Compare](compare-page.md) · [Configuration & Alerts](configuration.md)
