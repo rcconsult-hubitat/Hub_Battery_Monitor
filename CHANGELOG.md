@@ -2,6 +2,15 @@
 
 All notable user-facing changes to **Hub Battery Monitor** (`rcHubBatteryMonitor`) are documented in this file.
 
+## [1.1.4] - 2026-12-28
+
+### Changed
+- Widened the **Battery Devices** header **All Drivers** filter pill and enabled clean multi-line wrapping on PrimeVue dropdown triggers so longer driver, room, and boundary labels never clip on desktop or `1280px` laptop screens.
+- Updated the 3-column summary KPI grid to stack cleanly below `992px` (`lg:col-4`) so status pills and counters always fit without horizontal squeezing.
+
+### Fixed
+- Selecting **Draining** in the **Trend** filter on the Main Dashboard or Compare view now filters strictly to `Draining` devices rather than also matching `Fast Drain` or near-flat `Stable` slopes.
+
 ## [1.1.3] - 2026-12-27
 
 ### Changed

@@ -466,7 +466,7 @@ String getParentMainControllerJs() {
 
     var tf = state.filters.trend;
     if (tf === "fast" && row.trendState !== "fast") return false;
-    if (tf === "draining" && !(Number(row.drainPerDay || 0) > 0)) return false;
+    if (tf === "draining" && row.trendState !== "draining") return false;
     if (tf === "stable" && row.trendState !== "stable") return false;
     if (tf === "collecting" && row.trendState !== "collecting") return false;
 
@@ -913,7 +913,7 @@ String getParentMainControllerJs() {
 
     var filtered = state.devices.filter(matchesFilters).slice().sort(compareRows);
     tbody.innerHTML = "";
-    var hasCompound = filtered.some(function(r) { var sl = String(r.statusLabel || ""); return sl.indexOf("·") !== -1 || sl.length > 9; });
+    var hasCompound = filtered.some(function(r) { var sl = String(r.statusLabel || ""); return sl.indexOf("·") !== -1 || sl.length > 8; });
     tbody.classList.toggle("is-compound-status", hasCompound);
 
     var totalCnt = state.devices.length;
@@ -981,6 +981,8 @@ String getParentMainControllerJs() {
       // 4. Optional Battery Type column
       if (state.showBatteryType) {
         var tdType = document.createElement("td");
+        var typeWrap = document.createElement("div");
+        typeWrap.className = "hbm-type-cell-wrap";
         var typeSel = document.createElement("select");
         typeSel.className = "rc-pv-select rc-pv-select-cell";
         typeSel.setAttribute("aria-label", "Battery type for " + r.name);
@@ -997,8 +999,9 @@ String getParentMainControllerJs() {
         var tickSpan = document.createElement("span");
         tickSpan.className = "hbm-saved-tick";
         tickSpan.innerHTML = '<i class="fa-regular fa-circle-check"></i>';
-        tdType.appendChild(typeSel);
-        tdType.appendChild(tickSpan);
+        typeWrap.appendChild(typeSel);
+        typeWrap.appendChild(tickSpan);
+        tdType.appendChild(typeWrap);
         tr.appendChild(tdType);
         typeSel.addEventListener("change", function() {
           saveInlineDeviceMeta(r.id, typeSel.value, tickSpan);
@@ -1629,6 +1632,7 @@ String getParentMainControllerJs() {
         if (!yScale || !area) return;
         var ctx = chart.ctx;
         ctx.save();
+        var nowBox = null;
         if (maxChartXSec > nowSec && xScale) {
           var nowPx = xScale.getPixelForValue(nowSec);
           if (nowPx > area.left + 12 && nowPx < area.right - 8) {
@@ -1642,7 +1646,10 @@ String getParentMainControllerJs() {
             ctx.setLineDash([]);
             ctx.fillStyle = tickCol;
             ctx.font = "500 11px Roboto, Helvetica, Arial, sans-serif";
-            ctx.fillText("Now", Math.max(area.left + 4, nowPx - 26), area.top + 12);
+            var nowW = ctx.measureText("Now").width;
+            var nowX = Math.max(area.left + 4, nowPx - nowW - 4);
+            ctx.fillText("Now", nowX, area.top + 12);
+            nowBox = [nowX - 2, nowX + nowW + 2];
           }
         }
         [[lowThr, "#d97706", "Low " + lowThr + "%"], [critThr, "#dc2626", "Critical " + critThr + "%"]].forEach(function(spec) {
@@ -1662,7 +1669,7 @@ String getParentMainControllerJs() {
           }
         });
         if (window.drawHbmSwapAnnotations && visibleSwaps.length > 0 && xScale) {
-          window.drawHbmSwapAnnotations(ctx, xScale, area, visibleSwaps, dark);
+          window.drawHbmSwapAnnotations(ctx, xScale, area, visibleSwaps, dark, nowBox);
         }
         if (graphState.hoverX !== null && graphState.hoverX >= area.left && graphState.hoverX <= area.right) {
           ctx.beginPath();
@@ -2532,6 +2539,26 @@ String getConfigPageControllerJs() {
     var restoreTimer = null;
     var disabledHoverMsg = "Select at least one Notification Device above to enable " + defaultLabel + ".";
     var disabledHoverHtml = '<div class="text-sm line-height-3">Select at least one <strong>Notification Device</strong> above to enable <strong>' + esc(defaultLabel) + '</strong>.</div>';
+    var errSpan = null;
+    if (wrap && wrap.parentElement) {
+      errSpan = wrap.parentElement.querySelector(".hbm-test-err-txt");
+      if (!errSpan) {
+        errSpan = document.createElement("span");
+        errSpan.className = "hbm-test-err-txt";
+        errSpan.style.display = "none";
+        wrap.parentElement.insertBefore(errSpan, wrap);
+      }
+    }
+
+    function setInlineErr(msg) {
+      var m = String(msg || "").trim();
+      if (errSpan) {
+        errSpan.textContent = m;
+        errSpan.style.display = m ? "inline" : "none";
+      }
+      if (m) btn.setAttribute("title", m);
+      else btn.removeAttribute("title");
+    }
 
     function setButtonContent(iconName, txt) {
       if (icoEl) icoEl.className = "p-button-icon p-button-icon-left fa-regular " + iconName;
@@ -2542,7 +2569,10 @@ String getConfigPageControllerJs() {
       if (restoreTimer) clearTimeout(restoreTimer);
       restoreTimer = setTimeout(function() {
         restoreTimer = null;
-        if (!inFlight) setButtonContent(defaultIconCls, defaultLabel);
+        if (!inFlight) {
+          setInlineErr("");
+          setButtonContent(defaultIconCls, defaultLabel);
+        }
       }, delayMs);
     }
 
@@ -2550,6 +2580,7 @@ String getConfigPageControllerJs() {
       if (!hasDevs) {
         if (restoreTimer) { clearTimeout(restoreTimer); restoreTimer = null; }
         inFlight = false;
+        setInlineErr("");
         setButtonContent(defaultIconCls, defaultLabel);
         btn.disabled = true;
         btn.classList.add("p-disabled");
@@ -2588,13 +2619,15 @@ String getConfigPageControllerJs() {
         return;
       }
       if (!BOOT.accessToken || !BOOT.editorKey) {
-        setButtonContent("fa-triangle-exclamation", "Enable OAuth in Apps Code first");
+        setButtonContent("fa-triangle-exclamation", "Send failed");
+        setInlineErr("Enable OAuth in Apps Code first.");
         scheduleRestore(4500);
         return;
       }
       if (restoreTimer) { clearTimeout(restoreTimer); restoreTimer = null; }
       inFlight = true;
       btn.disabled = true;
+      setInlineErr("");
       setButtonContent("fa-spinner fa-spin", "Sending...");
       markNotifyDevicesConfiguredDom();
       syncSettingIdsToHubitat("notificationDevices", curNotifyIds);
@@ -2624,11 +2657,13 @@ String getConfigPageControllerJs() {
           inFlight = false;
           syncTestNotificationButtonsState();
           if (res && res.ok) {
+            setInlineErr("");
             setButtonContent("fa-circle-check", sentLabel);
             setTplSaveBadges("Saved", false);
             scheduleRestore(3200);
           } else {
-            setButtonContent("fa-triangle-exclamation", "Not sent: " + ((res && res.error) || "Request failed"));
+            setButtonContent("fa-triangle-exclamation", "Send failed");
+            setInlineErr((res && res.error) || "Request failed");
             scheduleRestore(4500);
           }
         })
@@ -2636,7 +2671,8 @@ String getConfigPageControllerJs() {
           if (typeof console !== "undefined" && console.warn) console.warn("[Hub Battery Monitor] Test notification failed:", err);
           inFlight = false;
           syncTestNotificationButtonsState();
-          setButtonContent("fa-triangle-exclamation", "Not sent: Request failed");
+          setButtonContent("fa-triangle-exclamation", "Send failed");
+          setInlineErr("Request failed");
           scheduleRestore(4500);
         });
     });
@@ -3460,7 +3496,7 @@ String getComparePageControllerJs() {
 
     var tf = f.trend;
     if (tf === "fast" && row.trendState !== "fast") return false;
-    if (tf === "draining" && !(Number(row.drainPerDay || 0) > 0)) return false;
+    if (tf === "draining" && row.trendState !== "draining") return false;
     if (tf === "stable" && row.trendState !== "stable") return false;
     if (tf === "collecting" && row.trendState !== "collecting") return false;
 
@@ -3933,7 +3969,7 @@ String getComparePageControllerJs() {
     var filtered = cmpState.devices.filter(matchesCmpFilters).slice().sort(compareCmpRows);
     syncCmpMasterToggleUi(filtered);
     tbody.innerHTML = "";
-    var hasCmpCompound = filtered.some(function(r) { var sl = String(r.statusLabel || ""); return sl.indexOf("·") !== -1 || sl.length > 9; });
+    var hasCmpCompound = filtered.some(function(r) { var sl = String(r.statusLabel || ""); return sl.indexOf("·") !== -1 || sl.length > 8; });
     tbody.classList.toggle("is-compound-status", hasCmpCompound);
     var totalCnt = cmpState.devices.length;
     var selCnt = cmpState.devices.filter(function(d) { return Boolean(cmpState.selectedMap[String(d.id)]); }).length;
@@ -4919,13 +4955,17 @@ String getFullscreenEmbedControllerJs() {
         if (!yScale || !area) return;
         var ctx = chart.ctx;
         ctx.save();
+        var nowBox = null;
         if (maxEmbXSec > nowSec && xScale) {
           var nowPx = xScale.getPixelForValue(nowSec);
           if (nowPx > area.left + 12 && nowPx < area.right - 8) {
             ctx.beginPath(); ctx.setLineDash([3, 3]); ctx.strokeStyle = dark ? "rgba(255,255,255,0.28)" : "rgba(0,0,0,0.22)";
             ctx.moveTo(nowPx, area.top); ctx.lineTo(nowPx, area.bottom); ctx.stroke(); ctx.setLineDash([]);
             ctx.fillStyle = tickCol; ctx.font = "500 11px Roboto, Helvetica, Arial, sans-serif";
-            ctx.fillText("Now", Math.max(area.left + 4, nowPx - 26), area.top + 12);
+            var nowW = ctx.measureText("Now").width;
+            var nowX = Math.max(area.left + 4, nowPx - nowW - 4);
+            ctx.fillText("Now", nowX, area.top + 12);
+            nowBox = [nowX - 2, nowX + nowW + 2];
           }
         }
         if (embState.showThresholds) {
@@ -4940,7 +4980,7 @@ String getFullscreenEmbedControllerJs() {
           });
         }
         if (window.drawHbmSwapAnnotations && singleEmbSwaps.length > 0 && xScale) {
-          window.drawHbmSwapAnnotations(ctx, xScale, area, singleEmbSwaps, dark);
+          window.drawHbmSwapAnnotations(ctx, xScale, area, singleEmbSwaps, dark, nowBox);
         }
         if (embState.hoverX !== null && embState.hoverX >= area.left && embState.hoverX <= area.right) {
           ctx.beginPath(); ctx.setLineDash([3, 3]); ctx.strokeStyle = dark ? "rgba(255,255,255,0.28)" : "rgba(0,0,0,0.22)";
